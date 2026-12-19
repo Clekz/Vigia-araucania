@@ -1,113 +1,82 @@
-# 🔥 Vigía Araucanía
+# Vigía Araucanía
 
-**Radar ciudadano en tiempo real de focos de calor, proyección de humo por viento y riesgo meteorológico 30-30-30 para la Región de La Araucanía, Chile.**
+Radar web de acceso público para monitorear focos de calor satelitales, dirección del humo y riesgo meteorológico de incendios forestales en la Región de La Araucanía, Chile.
 
-Vigía Araucanía combina detección satelital infrarroja (**NASA FIRMS — VIIRS SNPP NRT**) con meteorología local en vivo (**Open-Meteo**) y geometría geodésica (**Turf.js**) en una interfaz rápida, sin login y preparada tanto para habitantes de sectores rurales con señal inestable como para analistas técnicos.
+## Qué resuelve
 
----
+Durante el verano, las provincias de Malleco y Cautín concentran episodios de rápida propagación de incendios forestales. En esos momentos suelen aparecer tres problemas prácticos: los datos satelitales sin procesar son difíciles de interpretar para cualquier persona, ver un punto en el mapa no explica hacia dónde empuja el viento el humo o el fuego, y en sectores rurales la señal móvil colapsa justo cuando se necesita información rápida.
 
-## El Problema en La Araucanía
+Vigía Araucanía traduce datos satelitales y meteorológicos abiertos en una vista clara, sin registro ni cuentas, pensada tanto para uso ciudadano en teléfono como para revisión técnica.
 
-Cada verano, las provincias de **Malleco** (Lumaco, Purén, Angol, Victoria) y **Cautín** (Galvarino, Cholchol, Lautaro, Nueva Imperial, Temuco, Padre Las Casas) enfrentan episodios de alta vulnerabilidad frente a incendios forestales. En terreno surgen tres brechas críticas:
+## Qué incluye la aplicación
 
-1. **Información fragmentada:** Los reportes satelitales crudos (CSV/coordenadas) son difíciles de interpretar para la ciudadanía en momentos de estrés.
-2. **Desconexión entre focos y viento:** Saber dónde hay un foco no basta sin entender hacia dónde empuja el viento la columna de humo y el avance probable del fuego.
-3. **Baja conectividad rural:** Durante emergencias, las redes móviles rurales colapsan y los mapas pesados con tiles dejan de cargar.
+- **Semáforo del Factor 30-30-30:** evalúa en tiempo real temperatura (30 °C o más), humedad relativa (30% o menos) y viento (30 km/h o más) para 12 comunas de La Araucanía o desde la ubicación GPS del usuario, clasificando el riesgo en Bajo, Moderado, Alto o Crítico 30-30-30.
+- **Mapa con proyección de humo a sotavento:** cada foco satelital muestra su intensidad térmica (FRP en MW) y proyecta un cono vectorial de 35 grados hacia donde avanza el viento (`(dirección + 180) % 360`), con un alcance estimado entre 2 km y 14 km.
+- **Control de falsos positivos:** filtros por nivel de confianza satelital, potencia radiativa mínima e interruptor rápido para ocultar señales débiles típicas de aserraderos, techos calientes o quemas menores.
+- **Time-Lapse de 48 horas:** barra temporal dividida en bloques de 4 horas con reproducción automática para observar aparición, avance o extinción de focos.
+- **Modo Baja Señal:** desmonta completamente el mapa para no descargar imágenes, cambia a una lista de texto de alto contraste ordenada por distancia exacta a la comuna o usuario, y respalda el último reporte en el dispositivo (`localStorage`) para seguir operando si se corta la conexión.
+- **Modo Simulación:** permite activar un escenario realista de verano crítico en Malleco y Cautín (24 focos evolucionando en 48 horas bajo condiciones 30-30-30), útil para demostraciones o cuando no hay focos activos en vivo.
 
-**Vigía Araucanía** resuelve estas brechas con un semáforo claro del **Factor 30-30-30**, conos vectoriales de proyección a sotavento, control de falsos positivos, Time-Lapse de 48 horas y un **Modo Baja Señal** que desmonta el mapa y opera incluso desde caché local.
+## Arquitectura técnica
 
----
-
-## Arquitectura del Sistema
+La aplicación está construida con **Next.js (App Router)**, **React 19**, **TypeScript estricto**, **Tailwind CSS**, **Leaflet / React-Leaflet** (cargado solo en cliente con `ssr: false`) y **Turf.js** para cálculos geodésicos. No utiliza base de datos ni autenticación.
 
 ```text
-Navegador (React 19 + Next.js App Router + Leaflet SSR-off + Turf.js)
-  │
-  ├── GET /api/hotspots  ──► Next.js Route Handler (caché 10 min)
-  │                             ├── Lee process.env.NASA_FIRMS_MAP_KEY (solo servidor)
-  │                             ├── Consulta NASA FIRMS VIIRS_SNPP_NRT (-73.6,-39.6,-70.8,-37.5 / 2 días)
-  │                             └── Parsea CSV → JSON tipado en hora local America/Santiago
-  │
-  ├── GET /api/weather   ──► Next.js Route Handler (caché 10 min)
-  │                             ├── Consulta Open-Meteo (temp, humedad, viento, dirección)
-  │                             └── Calcula Índice 30-30-30 + dirección sotavento ((dir + 180) % 360)
-  │
-  └── localStorage       ──► Persistencia ligera (última comuna + caché offline para Modo Baja Señal)
+Cliente (Next.js + Leaflet + Turf.js)
+  |
+  |-- GET /api/hotspots --> NASA FIRMS (VIIRS_SNPP_NRT, últimos 2 días, bbox La Araucanía)
+  |                         Parseo CSV -> JSON en servidor con hora America/Santiago
+  |
+  |-- GET /api/weather  --> Open-Meteo (temperatura, humedad, viento y dirección)
+  |                         Evaluación 30-30-30 y cálculo de dirección a sotavento
+  |
+  +-- localStorage      --> Última comuna elegida y caché local para Modo Baja Señal
 ```
 
-### Principios de Seguridad, Privacidad y Cumplimiento (Chile / OWASP)
-- **Zero-Exposure API Key:** `NASA_FIRMS_MAP_KEY` jamás se expone al cliente ni se prefija con `NEXT_PUBLIC_`.
-- **Privacidad por diseño (Ley 19.628 / Ley 21.719):** Sin login, sin base de datos ni cookies de rastreo. La ubicación GPS solo se solicita con consentimiento expreso del usuario, se redondea a 3 decimales (~110 m) antes de consultar Open-Meteo y se guarda únicamente en `localStorage`.
-- **Cabeceras HTTP endurecidas:** `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` (`geolocation=(self)`) y `poweredByHeader: false` configurados en `next.config.ts`.
-- **Protección de endpoints (`/api/*`):** Rate limiting por IP (`60 req/min`, cabeceras `X-RateLimit-*` y `429`), *timeouts* de 8 s (`AbortSignal.timeout`) en llamadas externas, caché de servidor de 10 min (`revalidate: 600`) y validación geográfica restringida al territorio de Chile en `/api/weather`.
-- **Resiliencia:** Si falta la API key, falla la red o hay 0 focos activos, la app responde con claridad e invita a explorar el **Modo Simulación** (24 focos realistas evolucionando en 48 h en Malleco y Cautín bajo condiciones críticas 30-30-30).
+### Seguridad y privacidad
 
----
+- **Claves solo en servidor:** `NASA_FIRMS_MAP_KEY` se lee exclusivamente en el backend y nunca se expone al navegador.
+- **Privacidad por diseño (Ley 19.628 / Ley 21.719):** no recopila datos personales, no usa cookies ni rastreadores. El GPS solo se solicita tras acción explícita del usuario, se redondea a 3 decimales (~110 m) antes de consultar clima y nunca se almacena en un servidor.
+- **Endurecimiento HTTP y protección de APIs:** `next.config.ts` aplica `Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` y `Permissions-Policy`. Los endpoints en `/api/*` incorporan caché de 10 minutos (`revalidate: 600`), timeouts de 8 segundos, límite de tasa por IP (`60 req/min`) y validación geográfica restringida a Chile.
 
-## Funcionalidades Principales
+## Instalación local
 
-- **Semáforo del Factor 30-30-30:** Evalúa en tiempo real Temperatura ≥ 30 °C, Humedad ≤ 30 % y Viento ≥ 30 km/h (`Bajo`, `Moderado`, `Alto`, `Crítico 30-30-30`) con selector de 12 comunas de La Araucanía y geolocalización GPS.
-- **Conos Vectoriales de Viento y Humo:** Proyectados en dirección *sotavento* (`(windDirection + 180) % 360`), con apertura de 35° y alcance acotado entre 2 km y 14 km proporcional a velocidad del viento y potencia radiativa (FRP).
-- **Filtros Inteligentes:** Control por confianza satelital (`Alta`, `Nominal`, `Baja`), slider de FRP mínimo e interruptor rápido **"Ocultar posibles falsos positivos"** (filtra aserraderos y quemas menores).
-- **Time-Lapse 48 horas:** Reproducción Play/Pausa y slider por bloques de 4 horas para observar aparición, propagación y extinción de focos.
-- **Modo Baja Señal:** Desmonta completamente Leaflet (cero descarga de tiles), cambia a texto de alto contraste ordenado por cercanía exacta y respalda el último reporte en `localStorage`.
-- **Modo Simulación:** Escenario de verano crítico en Malleco y Cautín para demostraciones y portafolio.
+Requisitos: Node.js 20 o superior.
 
----
-
-## Configuración Local
-
-### 1. Instalar dependencias
 ```bash
 npm install
-```
-
-### 2. Obtener y configurar la clave gratuita de NASA FIRMS
-1. Solicita una `MAP_KEY` gratuita en el portal oficial de NASA FIRMS:  
-   https://firms.modaps.eosdis.nasa.gov/api/map_key/
-2. Copia el archivo de ejemplo y agrega tu clave:
-```bash
 cp .env.example .env.local
 ```
-3. Edita `.env.local`:
-```env
-NASA_FIRMS_MAP_KEY=tu_clave_real_de_nasa_firms
-```
-*(Nota: `.env.local` está ignorado en `.gitignore`. Si aún no tienes clave, puedes ejecutar la app igualmente y activar el **Modo Simulación** desde la barra superior).*
 
-### 3. Ejecutar en desarrollo
+1. Solicita una clave gratuita de NASA FIRMS en https://firms.modaps.eosdis.nasa.gov/api/map_key/ y pégala en `.env.local`:
+
+```env
+NASA_FIRMS_MAP_KEY=tu_clave_aqui
+```
+
+2. Inicia el servidor de desarrollo:
+
 ```bash
 npm run dev
 ```
-Abre [http://localhost:3000](http://localhost:3000).
 
-### 4. Compilar para producción
+Abre `http://localhost:3000`. Si aún no configuras la clave de NASA FIRMS, la aplicación funciona de igual forma activando el Modo Simulación desde la barra superior.
+
+Para compilar y probar el build de producción:
+
 ```bash
 npm run build
 npm run start
 ```
 
----
+## Despliegue
 
-## Despliegue en Vercel
+El repositorio está listo para desplegarse directamente en **Vercel** (o alternativas compatibles con Next.js como Netlify, Railway o Render):
 
-1. Sube este repositorio a GitHub/GitLab/Bitbucket.
-2. Importa el proyecto en [Vercel](https://vercel.com/new) (detecta Next.js automáticamente).
-3. En **Settings → Environment Variables**, agrega:
-   - `NASA_FIRMS_MAP_KEY` = tu clave de NASA FIRMS.
-4. Haz clic en **Deploy**. Los Route Handlers `app/api/hotspots` y `app/api/weather` aprovecharán automáticamente el caché incremental (`revalidate = 600`) en la red edge/serverless de Vercel.
+1. Importa el repositorio desde GitHub en Vercel.
+2. Agrega `NASA_FIRMS_MAP_KEY` en **Settings -> Environment Variables** (nunca subas `.env.local` al repositorio).
+3. Ejecuta el despliegue. Cada `git push` a `main` actualizará producción automáticamente.
 
----
+## Aviso legal
 
-## Stack Tecnológico
-
-- **Framework:** Next.js 16 (App Router) + React 19 + TypeScript estricto
-- **Estilos e Iconos:** Tailwind CSS v4 + `lucide-react` + tipografía `Inter` (`tabular-nums`)
-- **GIS y Mapas:** `leaflet` + `react-leaflet` (`ssr: false`) + `@turf/turf`
-- **Datos Abiertos:** NASA FIRMS (`VIIRS_SNPP_NRT`) + Open-Meteo Forecast API
-
----
-
-## Aviso Legal
-
-Vigía Araucanía es una herramienta ciudadana informativa de carácter **complementario**. No reemplaza los canales oficiales de **SENAPRED**, **CONAF** ni las alertas **SAE**. Ante presencia de humo o fuego, llama al **130 (CONAF)** o **132 (Bomberos)**.
+Vigía Araucanía es una herramienta informativa ciudadana de carácter complementario. No constituye un sistema oficial de alerta ni sustituye los reportes o instrucciones de **SENAPRED**, **CONAF** ni las alertas **SAE**. Ante humo o fuego cercano, llama al **130 (CONAF)** o **132 (Bomberos)**.
