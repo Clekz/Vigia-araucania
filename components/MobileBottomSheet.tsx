@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { HelpCircle, Loader2, Navigation, Pause, Play } from "lucide-react";
 import { COMMUNES } from "@/lib/communes";
 import {
@@ -47,9 +47,11 @@ interface MobileBottomSheetProps {
 }
 
 /**
- * Unified mobile bottom sheet modeled directly on Image 3 (left iPhone):
- * Collapsed: Risk pill + single mono weather line + nearest/selected hotspot + integrated 48h slider.
- * Expanded: Commune/GPS selector + telemetry or hotspot list + filters.
+ * Swipeable Mobile Bottom Sheet with real finger/pointer drag physics:
+ * - Drag up smoothly from collapsed state to expand (snap threshold: 36px or fast flick)
+ * - Drag down from expanded state to collapse cleanly
+ * - Tap on grip/summary still toggles cleanly
+ * - Interactive controls (range slider, Play/Pause, ?) never interfere with sheet dragging
  */
 export function MobileBottomSheet({
   location,
@@ -76,6 +78,15 @@ export function MobileBottomSheet({
 }: MobileBottomSheetProps) {
   const [expanded, setExpanded] = useState(false);
   const [show30Info, setShow30Info] = useState(false);
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const gestureRef = useRef<{
+    startY: number;
+    startTime: number;
+    active: boolean;
+    moved: boolean;
+  }>({ startY: 0, startTime: 0, active: false, moved: false });
 
   const sorted = [...hotspots]
     .map((h) => ({
@@ -99,23 +110,97 @@ export function MobileBottomSheet({
       : riskLevel === "Alto"
       ? "bg-[#B45309] text-white"
       : riskLevel === "Moderado"
-      ? "bg-[#F4E8D1] text-[#92400E]"
-      : "bg-[#F1F1EC] text-[#3F3F46]";
+      ? "bg-[var(--badge-mod-bg)] text-[var(--badge-mod-text)]"
+      : "bg-[var(--badge-low-bg)] text-[var(--badge-low-text)]";
+
+  const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Allow range slider & inner buttons to work natively without triggering drag
+    if ((e.target as HTMLElement).closest("input, button, select")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gestureRef.current = {
+      startY: e.clientY,
+      startTime: performance.now(),
+      active: true,
+      moved: false,
+    };
+    setIsDragging(true);
+    setDragOffsetY(0);
+  };
+
+  const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!gestureRef.current.active) return;
+    const rawDelta = e.clientY - gestureRef.current.startY;
+    if (Math.abs(rawDelta) > 6) {
+      gestureRef.current.moved = true;
+    }
+
+    // Visual elastic follow: pull up smoothly when collapsed, pull down smoothly when expanded
+    if (expanded) {
+      const clamped = rawDelta < 0 ? rawDelta * 0.18 : Math.min(240, rawDelta);
+      setDragOffsetY(clamped);
+    } else {
+      const clamped = rawDelta > 0 ? rawDelta * 0.18 : Math.max(-140, rawDelta);
+      setDragOffsetY(clamped);
+    }
+  };
+
+  const handleDragEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!gestureRef.current.active) return;
+    const deltaY = e.clientY - gestureRef.current.startY;
+    const elapsed = Math.max(1, performance.now() - gestureRef.current.startTime);
+    const velocity = deltaY / elapsed; // px/ms
+    const moved = gestureRef.current.moved;
+
+    gestureRef.current.active = false;
+    setIsDragging(false);
+    setDragOffsetY(0);
+
+    if (!moved) {
+      // Crisp tap toggles open/close
+      setExpanded((prev) => !prev);
+      return;
+    }
+
+    if (!expanded) {
+      // Swipe up past 36px or quick upward flick opens the sheet
+      if (deltaY < -36 || velocity < -0.28) {
+        setExpanded(true);
+      }
+    } else {
+      // Swipe down past 44px or quick downward flick collapses the sheet
+      if (deltaY > 44 || velocity > 0.28) {
+        setExpanded(false);
+      }
+    }
+  };
+
+  // Visual preview height/translate while dragging upward from collapsed state
+  const liveTranslateY = expanded
+    ? Math.max(0, dragOffsetY)
+    : Math.min(0, dragOffsetY * 0.45);
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 lg:hidden">
-      <div className="mx-auto max-w-xl rounded-t-xl border-t border-[#D6D5CE] bg-[#FFFFFF] shadow-[0_-6px_24px_rgba(24,24,27,0.1)]">
-        {/* Pull Handle & Compact Summary (Exact Image 3 Left Layout) */}
-        <div className="px-4 pt-2 pb-2.5">
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            aria-expanded={expanded}
-            aria-label={expanded ? "Contraer panel" : "Expandir panel"}
-            className="mx-auto flex w-full flex-col items-center pb-2"
-          >
-            <span className="h-1 w-9 rounded-full bg-[#D6D5CE]" />
-          </button>
+      <div
+        style={{
+          transform: `translateY(${liveTranslateY}px)`,
+        }}
+        className={`mx-auto max-w-xl rounded-t-xl border-t border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_-6px_28px_rgba(0,0,0,0.16)] ${
+          isDragging ? "" : "transition-transform duration-200 ease-out"
+        }`}
+      >
+        {/* Swipeable Header Zone (touch-none ensures smooth vertical drag without page bounce) */}
+        <div
+          onPointerDown={handleDragStart}
+          onPointerMove={handleDragMove}
+          onPointerUp={handleDragEnd}
+          onPointerCancel={handleDragEnd}
+          className="touch-none select-none px-4 pt-2 pb-2.5"
+        >
+          {/* Visual Grip Bar */}
+          <div className="mx-auto flex w-full cursor-grab flex-col items-center pb-2 active:cursor-grabbing">
+            <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+          </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -130,60 +215,54 @@ export function MobileBottomSheet({
                 type="button"
                 onClick={() => setShow30Info((v) => !v)}
                 aria-label="Regla 30-30-30"
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#71717A] hover:text-[#18181B]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="font-mono text-[10.5px] text-[#6B6B68]"
-            >
+            <span className="font-mono text-[10.5px] text-[var(--text-muted)]">
               {location.label}
-            </button>
+            </span>
           </div>
 
           {show30Info && (
-            <div className="mt-1.5 rounded-sm border border-[#E4E3DD] bg-[#FAFAF7] px-2.5 py-1.5 font-mono text-[10px] text-[#52525B] tabular-nums">
+            <div className="mt-1.5 rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
               Umbrales 30-30-30: Temp ≥ 30°C · HR ≤ 30% · Viento ≥ 30 km/h
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="w-full text-left"
-          >
-            {weather && (
-              <div className="mt-1.5 font-mono text-[16px] font-bold tracking-tight text-[#18181B] tabular-nums">
-                {formatNumberCL(weather.temperature, 0)}°{" "}
-                <span className="text-[#C4C3BC]">·</span> {weather.humidity}%{" "}
-                <span className="text-[#C4C3BC]">·</span>{" "}
-                {formatNumberCL(weather.windSpeed, 0)} km/h{" "}
-                {bearingToShortCardinal(weather.windDirection)}
-              </div>
-            )}
-
-            <div className="mt-0.5 truncate font-mono text-[11px] text-[#6B6B68] tabular-nums">
-              {highlightHotspot && highlightNearest
-                ? `${highlightNearest.commune.name} · ${formatNumberCL(
-                    highlightHotspot.frp,
-                    0
-                  )} MW · ${
-                    describeIntensity(highlightHotspot.frp, highlightHotspot.confidence).label
-                  } · ${formatRelativeTimeEs(highlightHotspot.timestamp)}`
-                : "Sin focos activos en las últimas 48 horas"}
+          {weather && (
+            <div className="mt-1.5 font-mono text-[16px] font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+              {formatNumberCL(weather.temperature, 0)}°{" "}
+              <span className="text-[var(--text-faint)]">·</span> {weather.humidity}%{" "}
+              <span className="text-[var(--text-faint)]">·</span>{" "}
+              {formatNumberCL(weather.windSpeed, 0)} km/h{" "}
+              {bearingToShortCardinal(weather.windDirection)}
             </div>
-          </button>
+          )}
 
-          {/* Integrated Compact 48h Time-Lapse Bar (Matches Image 3 Bottom Row) */}
-          <div className="mt-2.5 flex items-center gap-2.5 border-t border-[#ECEBE6] pt-2">
+          <div className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+            {highlightHotspot && highlightNearest
+              ? `${highlightNearest.commune.name} · ${formatNumberCL(
+                  highlightHotspot.frp,
+                  0
+                )} MW · ${
+                  describeIntensity(highlightHotspot.frp, highlightHotspot.confidence).label
+                } · ${formatRelativeTimeEs(highlightHotspot.timestamp)}`
+              : "Sin focos activos en las últimas 48 horas"}
+          </div>
+
+          {/* Integrated Compact 48h Time-Lapse Bar (slide thumb directly to scrub) */}
+          <div className="mt-2.5 flex items-center gap-2.5 border-t border-[var(--border-hairline)] pt-2">
             <button
               type="button"
               onClick={onTogglePlay}
               aria-label={isPlaying ? "Pausar" : "Reproducir"}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#D6D5CE] bg-[#FAFAF7] text-[#18181B]"
+              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border transition-colors ${
+                isPlaying
+                  ? "border-[var(--ink-solid)] bg-[var(--ink-solid)] text-[var(--ink-solid-fg)]"
+                  : "border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+              }`}
             >
               {isPlaying ? (
                 <Pause className="h-2.5 w-2.5 fill-current" />
@@ -191,7 +270,7 @@ export function MobileBottomSheet({
                 <Play className="h-2.5 w-2.5 translate-x-0.5 fill-current" />
               )}
             </button>
-            <span className="shrink-0 font-mono text-[10.5px] font-medium text-[#52525B]">
+            <span className="shrink-0 font-mono text-[10.5px] font-medium text-[var(--text-secondary)]">
               {timelapseStep >= TIMELAPSE_ALL_STEP
                 ? "Últimas 48h"
                 : getTimelapseShortLabel(timelapseStep)}
@@ -211,15 +290,15 @@ export function MobileBottomSheet({
 
         {/* Expanded Body */}
         {expanded && (
-          <div className="max-h-[62vh] overflow-y-auto border-t border-[#E4E3DD] bg-[#FFFFFF]">
+          <div className="max-h-[62vh] overflow-y-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
             {/* Commune + GPS Selector */}
-            <div className="flex items-center gap-2 border-b border-[#E4E3DD] bg-[#FAFAF7] px-4 py-2.5">
+            <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-2.5">
               <select
                 value={location.isGps ? "gps" : location.id}
                 onChange={(e) => {
                   if (e.target.value !== "gps") onSelectCommune(e.target.value);
                 }}
-                className="flex-1 rounded-md border border-[#D6D5CE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#18181B] outline-none"
+                className="flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
               >
                 {location.isGps && <option value="gps">{location.label}</option>}
                 {COMMUNES.map((c) => (
@@ -232,7 +311,7 @@ export function MobileBottomSheet({
                 type="button"
                 onClick={onRequestGps}
                 disabled={gpsLoading}
-                className="inline-flex items-center gap-1 rounded-md border border-[#D6D5CE] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B]"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)]"
               >
                 {gpsLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -244,7 +323,7 @@ export function MobileBottomSheet({
             </div>
 
             {gpsError && (
-              <p className="px-4 pt-2 text-[11px] text-[#C93B2B]">{gpsError}</p>
+              <p className="px-4 pt-2 text-[11px] text-[var(--fire-text)]">{gpsError}</p>
             )}
 
             {selectedHotspot ? (
@@ -256,16 +335,16 @@ export function MobileBottomSheet({
               />
             ) : (
               <div className="px-4 py-3">
-                <div className="font-mono text-[10px] font-medium tracking-[0.09em] text-[#6B6B68] uppercase">
-                  Focos activos ({sorted.length})
+                <div className="font-display text-[10px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
+                  Focos cercanos ({sorted.length})
                 </div>
                 {sorted.length === 0 ? (
-                  <p className="mt-2 text-xs text-[#6B6B68]">
+                  <p className="mt-2 text-xs text-[var(--text-muted)]">
                     No hay focos en la ventana seleccionada.
                   </p>
                 ) : (
-                  <ul className="mt-2 divide-y divide-[#ECEBE6]">
-                    {sorted.slice(0, 6).map(({ hotspot, distanceKm, bearingShort }) => {
+                  <ul className="mt-2 divide-y divide-[var(--border-hairline)]">
+                    {sorted.slice(0, 8).map(({ hotspot, distanceKm, bearingShort }) => {
                       const intensity = describeIntensity(
                         hotspot.frp,
                         hotspot.confidence
@@ -279,7 +358,7 @@ export function MobileBottomSheet({
                             className="flex w-full items-baseline justify-between gap-2 py-2 text-left"
                           >
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#18181B]">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
                                 <span
                                   className="h-2 w-2 shrink-0 rounded-full"
                                   style={{ backgroundColor: intensity.dotColor }}
@@ -288,7 +367,7 @@ export function MobileBottomSheet({
                                   {hotspot.zoneHint ?? near.commune.name}
                                 </span>
                               </div>
-                              <div className="mt-0.5 pl-3.5 font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+                              <div className="mt-0.5 pl-3.5 font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
                                 a {formatNumberCL(distanceKm, 1)} km {bearingShort} ·{" "}
                                 {formatNumberCL(hotspot.frp, 0)} MW ·{" "}
                                 <span className={intensity.textColor}>{intensity.label}</span>

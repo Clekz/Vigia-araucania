@@ -45,7 +45,7 @@ export default function RootLayout({
       lang="es-CL"
       className={`${inter.variable} ${archivo.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="font-sans antialiased bg-[#FAFAF7] text-[#18181B] selection:bg-[#C93B2B]/15 selection:text-[#18181B]">
+      <body className="font-sans antialiased bg-[var(--bg-app)] text-[var(--text-primary)] selection:bg-[#C93B2B]/20 selection:text-[var(--text-primary)]">
         {children}
       </body>
     </html>

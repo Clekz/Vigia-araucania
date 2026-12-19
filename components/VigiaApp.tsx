@@ -16,8 +16,11 @@ import { generateSimulatedHotspots, generateSimulatedWeather } from "@/lib/simul
 import {
   loadCachedReport,
   loadLastLocation,
+  loadTheme,
   saveCachedReport,
   saveLastLocation,
+  saveTheme,
+  type ThemeMode,
 } from "@/lib/storage";
 import type {
   FilterState,
@@ -53,7 +56,8 @@ const DEFAULT_FILTERS: FilterState = {
 };
 
 export function VigiaApp() {
-  // Core modes
+  // Core modes & theme
+  const [theme, setTheme] = useState<ThemeMode>("light");
   const [isSimulation, setIsSimulation] = useState(false);
   const [isLowSignal, setIsLowSignal] = useState(false);
   const [showMethodology, setShowMethodology] = useState(false);
@@ -64,7 +68,7 @@ export function VigiaApp() {
   const [showWindFlow, setShowWindFlow] = useState(true);
   const [showUrbanZones, setShowUrbanZones] = useState(true);
 
-  // Location & live map center coords (for header DMS telemetry)
+  // Location & live map center coords
   const [location, setLocation] = useState<ReferenceLocation>(DEFAULT_LOCATION);
   const [viewportCenter, setViewportCenter] =
     useState<[number, number]>(ARAUCANIA_CENTER);
@@ -95,13 +99,37 @@ export function VigiaApp() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 2>(1);
 
+  // Restore saved commune & theme safely post-hydration
   useEffect(() => {
     setSimReferenceMs(Date.now());
     const saved = loadLastLocation();
     if (saved) {
       setLocation(saved);
     }
+
+    const savedTheme = loadTheme();
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches
+    ) {
+      setTheme("dark");
+    }
   }, []);
+
+  // Apply theme class to <html> cleanly
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === "dark" ? "light" : "dark";
+      saveTheme(next);
+      return next;
+    });
+  };
 
   const fetchLiveHotspots = useCallback(async () => {
     setHotspotsLoading(true);
@@ -369,7 +397,7 @@ export function VigiaApp() {
     !isSimulation && !hotspotsLoading && liveHotspots.length === 0;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#FAFAF7] text-[#18181B]">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg-app)] text-[var(--text-primary)]">
       <Header
         location={location}
         onSelectCommune={handleSelectCommune}
@@ -379,6 +407,8 @@ export function VigiaApp() {
         onToggleSimulation={handleToggleSimulation}
         isLowSignal={isLowSignal}
         onToggleLowSignal={() => setIsLowSignal((v) => !v)}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         onOpenMethodology={() => setShowMethodology(true)}
         onRefresh={handleRefresh}
         isLoading={hotspotsLoading || weatherLoading}
@@ -402,15 +432,15 @@ export function VigiaApp() {
         />
       ) : (
         <div className="relative flex flex-1 overflow-hidden">
-          {/* DESKTOP ARCHITECTURAL LEFT RAIL (Zero nested cards, zero redundancy) */}
-          <aside className="hidden h-[calc(100dvh-3rem)] w-[324px] shrink-0 flex-col border-r border-[#E4E3DD] bg-[#FFFFFF] lg:flex xl:w-[342px]">
+          {/* DESKTOP ARCHITECTURAL LEFT RAIL */}
+          <aside className="hidden h-[calc(100dvh-3rem)] w-[324px] shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:flex xl:w-[342px]">
             <Factor30Card
               weather={activeWeather}
               weatherLoading={!isSimulation && weatherLoading}
               gpsError={gpsError}
             />
 
-            {/* Dynamic Middle Slot: Either Hotspot Telemetry Sheet OR Propagation List with clean scroll fade */}
+            {/* Dynamic Middle Slot: Hotspot Telemetry OR Propagation List with clean scroll fade */}
             {selectedHotspot ? (
               <HotspotDetailPanel
                 hotspot={selectedHotspot}
@@ -423,10 +453,10 @@ export function VigiaApp() {
                 <section className="flex-1 overflow-y-auto px-4 pt-3.5 pb-7">
                   <div className="flex items-center justify-between gap-1.5">
                     <div className="flex min-w-0 items-center gap-1">
-                      <h2 className="font-display truncate text-[10px] font-semibold tracking-[0.04em] text-[#6B6B68] uppercase">
+                      <h2 className="font-display truncate text-[10px] font-semibold tracking-[0.04em] text-[var(--text-muted)] uppercase">
                         Propagación y localidades
                       </h2>
-                      <span className="shrink-0 font-mono text-[10px] font-medium text-[#6B6B68] tabular-nums">
+                      <span className="shrink-0 font-mono text-[10px] font-medium text-[var(--text-muted)] tabular-nums">
                         ({visibleHotspots.length})
                       </span>
                     </div>
@@ -435,15 +465,15 @@ export function VigiaApp() {
                     <div
                       role="group"
                       aria-label="Ordenar focos"
-                      className="inline-flex shrink-0 items-center rounded-sm border border-[#D6D5CE] bg-[#F4F3EE] p-0.5 text-[9.5px] font-medium"
+                      className="inline-flex shrink-0 items-center rounded-sm border border-[var(--border-strong)] bg-[var(--bg-track)] p-0.5 text-[9.5px] font-medium"
                     >
                       <button
                         type="button"
                         onClick={() => setSortMode("nearest")}
                         className={`rounded-xs px-1.5 py-0.5 transition-colors ${
                           sortMode === "nearest"
-                            ? "bg-white text-[#18181B] shadow-2xs"
-                            : "text-[#6B6B68] hover:text-[#18181B]"
+                            ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs"
+                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         Cercanos
@@ -453,8 +483,8 @@ export function VigiaApp() {
                         onClick={() => setSortMode("intense")}
                         className={`rounded-xs px-1.5 py-0.5 transition-colors ${
                           sortMode === "intense"
-                            ? "bg-white text-[#18181B] shadow-2xs"
-                            : "text-[#6B6B68] hover:text-[#18181B]"
+                            ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs"
+                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         Intensos
@@ -463,8 +493,8 @@ export function VigiaApp() {
                   </div>
 
                   {propagationRows.length === 0 ? (
-                    <div className="mt-3 border-t border-[#ECEBE6] pt-3">
-                      <p className="text-xs text-[#52525B]">
+                    <div className="mt-3 border-t border-[var(--border-hairline)] pt-3">
+                      <p className="text-xs text-[var(--text-secondary)]">
                         {hotspotsLoading && !isSimulation
                           ? "Consultando satélite VIIRS..."
                           : liveHotspotsStatus === "ok"
@@ -475,14 +505,14 @@ export function VigiaApp() {
                         <button
                           type="button"
                           onClick={() => handleToggleSimulation(true)}
-                          className="mt-2.5 rounded-md border border-[#18181B] bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-[#27272A]"
+                          className="mt-2.5 rounded-md border border-[var(--ink-solid)] bg-[var(--ink-solid)] px-3 py-1.5 text-[11px] font-medium text-[var(--ink-solid-fg)] transition-opacity hover:opacity-90"
                         >
                           Activar Simulación (24 focos)
                         </button>
                       )}
                     </div>
                   ) : (
-                    <ul className="mt-2.5 divide-y divide-[#ECEBE6]">
+                    <ul className="mt-2.5 divide-y divide-[var(--border-hairline)]">
                       {propagationRows.map(
                         ({
                           hotspot,
@@ -501,10 +531,10 @@ export function VigiaApp() {
                               <button
                                 type="button"
                                 onClick={() => setSelectedHotspotId(hotspot.id)}
-                                className="group w-full py-2.5 text-left transition-colors hover:bg-[#FAFAF7]"
+                                className="group w-full py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
                               >
                                 <div className="flex items-baseline justify-between gap-2">
-                                  <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-semibold text-[#18181B]">
+                                  <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-semibold text-[var(--text-primary)]">
                                     <span
                                       className="h-2 w-2 shrink-0 rounded-full"
                                       style={{ backgroundColor: intensity.dotColor }}
@@ -515,8 +545,7 @@ export function VigiaApp() {
                                   </span>
                                 </div>
 
-                                {/* Compact monospace telemetry — distance shown ONCE, zero repetition */}
-                                <div className="mt-0.5 pl-4 font-mono text-[11px] text-[#6B6B68] tabular-nums">
+                                <div className="mt-0.5 pl-4 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                                   a {formatNumberCL(distFromUser, 1)} km {bearingShort} ·{" "}
                                   {formatNumberCL(hotspot.frp, 0)} MW ·{" "}
                                   <span className={`font-medium ${intensity.textColor}`}>
@@ -524,13 +553,12 @@ export function VigiaApp() {
                                   </span>
                                 </div>
 
-                                {/* Brief impact indicator ONLY when a real locality is threatened */}
                                 {topImpact && (
                                   <div
                                     className={`mt-1 pl-4 font-mono text-[10px] font-medium tabular-nums ${
                                       topImpact.exposure === "direct"
-                                        ? "text-[#C93B2B]"
-                                        : "text-[#71717A]"
+                                        ? "text-[var(--fire-text)]"
+                                        : "text-[var(--text-secondary)]"
                                     }`}
                                   >
                                     {topImpact.exposure === "direct"
@@ -551,15 +579,18 @@ export function VigiaApp() {
                   )}
                 </section>
 
-                {/* Subtle bottom scroll fade so last item never cuts sharply against Filters */}
+                {/* Adaptive bottom scroll fade */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#FFFFFF] via-[#FFFFFF]/80 to-transparent"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-8"
+                  style={{
+                    background:
+                      "linear-gradient(to top, var(--bg-surface) 0%, color-mix(in srgb, var(--bg-surface) 78%, transparent) 55%, transparent 100%)",
+                  }}
                 />
               </div>
             )}
 
-            {/* Inline Filters + Cartographic Legend */}
             <FilterDrawer
               filters={filters}
               onChange={setFilters}
@@ -587,13 +618,13 @@ export function VigiaApp() {
               onChangeBaseLayer={setBaseLayer}
               onRequestGps={handleRequestGps}
               onViewportCenterChange={handleViewportChange}
+              isDark={theme === "dark"}
             />
 
-            {/* Minimal Non-Intrusive Notice ONLY when Live returns 0 hotspots or error */}
             {showZeroLiveNotice && (
               <div className="pointer-events-none absolute top-3 left-3 z-[430] max-w-sm">
-                <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-md border border-[#D6D5CE] bg-[#FAFAF7]/96 px-3 py-2 text-xs shadow-xs backdrop-blur-xs">
-                  <span className="text-[#18181B]">
+                <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs shadow-xs backdrop-blur-xs">
+                  <span className="text-[var(--text-primary)]">
                     {liveHotspotsStatus === "ok"
                       ? "0 focos activos en La Araucanía (48h)."
                       : liveStatusMessage ?? "Sin focos en vivo."}
@@ -601,7 +632,7 @@ export function VigiaApp() {
                   <button
                     type="button"
                     onClick={() => handleToggleSimulation(true)}
-                    className="shrink-0 rounded-sm bg-[#18181B] px-2.5 py-1 font-mono text-[10.5px] font-medium text-white hover:bg-[#27272A]"
+                    className="shrink-0 rounded-sm bg-[var(--ink-solid)] px-2.5 py-1 font-mono text-[10.5px] font-medium text-[var(--ink-solid-fg)] hover:opacity-90"
                   >
                     Simulación
                   </button>
@@ -609,7 +640,7 @@ export function VigiaApp() {
               </div>
             )}
 
-            {/* Desktop Bottom Time-Lapse Strip (Coherent with Left Rail) */}
+            {/* Desktop Draggable Bottom Time-Lapse Plate */}
             <div className="pointer-events-none absolute right-6 bottom-4 left-40 z-[430] mx-auto hidden max-w-[460px] lg:block">
               <div className="pointer-events-auto">
                 <TimelapseBar
@@ -630,7 +661,7 @@ export function VigiaApp() {
             </div>
           </main>
 
-          {/* Mobile Unified Bottom Sheet (Image 3 Left Phone) */}
+          {/* Mobile Swipeable Bottom Sheet */}
           <MobileBottomSheet
             location={location}
             onSelectCommune={handleSelectCommune}

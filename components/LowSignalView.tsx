@@ -32,10 +32,6 @@ interface LowSignalViewProps {
   onExitLowSignal: () => void;
 }
 
-/**
- * Ultra-lightweight high-contrast text view modeled directly on Image 3 (right iPhone):
- * Unmounts the map completely (zero tile downloads), adds Save Offline + Share SMS actions.
- */
 export function LowSignalView({
   hotspots,
   location,
@@ -76,10 +72,10 @@ export function LowSignalView({
 
   const riskPillClass =
     weather?.factor30.riskLevel === "Crítico 30-30-30"
-      ? "border-[#E8B4AE] bg-[#FCECEB] text-[#991B1B]"
+      ? "border-[var(--risk-pill-ext-border)] bg-[var(--risk-pill-ext-bg)] text-[var(--risk-pill-ext-text)]"
       : weather?.factor30.riskLevel === "Alto"
-      ? "border-[#E5CFA3] bg-[#FBF2E1] text-[#92400E]"
-      : "border-[#D6D5CE] bg-[#F1F1EC] text-[#3F3F46]";
+      ? "border-[var(--badge-mod-border)] bg-[var(--badge-mod-bg)] text-[var(--badge-mod-text)]"
+      : "border-[var(--badge-low-border)] bg-[var(--badge-low-bg)] text-[var(--badge-low-text)]";
 
   const handleSaveOffline = () => {
     saveCachedReport({
@@ -104,7 +100,7 @@ export function LowSignalView({
     const firePart = top
       ? `Foco más cercano a ${formatNumberCL(top.distanceKm, 1)} km al ${top.cardinalFull} (${
           top.nearest.commune.name
-        }, ${formatNumberCL(top.hotspot.frp, 0)} MW), humo hacia el ${smokeFull}.`
+        }, Intensidad ${top.intensity.label}), humo hacia el ${smokeFull}.`
       : "Sin focos activos detectados en las últimas 48h.";
 
     return `Vigía Araucanía (${location.label}): ${weatherPart}. ${firePart}`;
@@ -130,18 +126,18 @@ export function LowSignalView({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-3rem)] bg-[#FAFAF7]">
-      {/* Warm Sand Top Status Bar (Exact Image 3 Right Layout) */}
-      <div className="border-b border-[#E5D7BC] bg-[#F5EAD5] px-4 py-2">
+    <div className="min-h-[calc(100dvh-3rem)] bg-[var(--bg-app)]">
+      {/* Status Bar */}
+      <div className="border-b border-[var(--sand-border)] bg-[var(--sand-bg)] px-4 py-2">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
-          <span className="font-mono text-[10.5px] font-semibold tracking-[0.08em] text-[#6E4D1B] uppercase">
+          <span className="font-mono text-[10.5px] font-semibold tracking-[0.06em] text-[var(--sand-text)] uppercase">
             Modo Baja Señal ·{" "}
             {isSimulation ? "Simulación" : isFromCache ? "Caché Offline" : "En Línea / Caché"}
           </span>
           <button
             type="button"
             onClick={onExitLowSignal}
-            className="font-mono text-[10.5px] font-semibold text-[#18181B] underline underline-offset-2"
+            className="font-mono text-[10.5px] font-semibold text-[var(--text-primary)] underline underline-offset-2"
           >
             Volver al mapa
           </button>
@@ -149,7 +145,7 @@ export function LowSignalView({
       </div>
 
       <main className="mx-auto max-w-xl px-4 py-4">
-        {/* Compact Commune & GPS Selector */}
+        {/* Commune & GPS Selector */}
         <div className="flex items-center gap-2">
           <select
             aria-label="Comuna de referencia"
@@ -157,7 +153,7 @@ export function LowSignalView({
             onChange={(e) => {
               if (e.target.value !== "gps") onSelectCommune(e.target.value);
             }}
-            className="flex-1 rounded-md border border-[#D6D5CE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#18181B] outline-none"
+            className="flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
           >
             {location.isGps && <option value="gps">{location.label}</option>}
             {COMMUNES.map((c) => (
@@ -170,7 +166,7 @@ export function LowSignalView({
             type="button"
             onClick={onRequestGps}
             disabled={gpsLoading}
-            className="inline-flex items-center gap-1 rounded-md border border-[#D6D5CE] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F4F3EE]"
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
             {gpsLoading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -182,29 +178,29 @@ export function LowSignalView({
         </div>
 
         {gpsError && (
-          <p className="mt-1.5 text-xs text-[#C93B2B]" role="alert">
+          <p className="mt-1.5 text-xs text-[var(--fire-text)]" role="alert">
             {gpsError}
           </p>
         )}
 
-        {/* Factor 30-30-30 Single Clean Card (Exact Image 3 Right Phone) */}
-        <section className="mt-3.5 rounded-lg border border-[#D6D5CE] bg-white px-4 py-3.5">
+        {/* Factor 30-30-30 Clean Card */}
+        <section className="mt-3.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 py-3.5">
           <div
-            className={`inline-block rounded-xs border px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.05em] uppercase ${riskPillClass}`}
+            className={`inline-block rounded-xs border px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.04em] uppercase ${riskPillClass}`}
           >
             {riskLabel}
           </div>
 
           {weather ? (
-            <div className="mt-2 font-mono text-[18px] font-bold tracking-tight text-[#18181B] tabular-nums">
+            <div className="mt-2 font-mono text-[18px] font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
               {formatNumberCL(weather.temperature, 0)}°C{" "}
-              <span className="text-[#C4C3BC]">·</span> {weather.humidity}% HR{" "}
-              <span className="text-[#C4C3BC]">·</span>{" "}
+              <span className="text-[var(--text-faint)]">·</span> {weather.humidity}% HR{" "}
+              <span className="text-[var(--text-faint)]">·</span>{" "}
               {formatNumberCL(weather.windSpeed, 0)} km/h{" "}
               {bearingToShortCardinal(weather.windDirection)}
             </div>
           ) : (
-            <div className="mt-2 font-mono text-xs text-[#6B6B68]">
+            <div className="mt-2 font-mono text-xs text-[var(--text-muted)]">
               Sin conexión meteorológica.
             </div>
           )}
@@ -213,31 +209,31 @@ export function LowSignalView({
         {/* Sorted Hotspots List */}
         <section className="mt-5">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-[#6B6B68] uppercase">
+            <h2 className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
               Focos de Calor Cercanos
             </h2>
-            <span className="font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+            <span className="font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
               {sortedHotspots.length} activos
             </span>
           </div>
 
           {sortedHotspots.length === 0 ? (
-            <div className="mt-3 rounded-lg border border-[#D6D5CE] bg-white p-4 text-center">
-              <p className="text-xs font-semibold text-[#18181B]">
+            <div className="mt-3 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 text-center">
+              <p className="text-xs font-semibold text-[var(--text-primary)]">
                 No hay focos activos detectados en las últimas 48h.
               </p>
               {!isSimulation && (
                 <button
                   type="button"
                   onClick={onEnableSimulation}
-                  className="mt-2.5 rounded-md border border-[#18181B] bg-[#18181B] px-3 py-1.5 font-mono text-[11px] font-medium text-white"
+                  className="mt-2.5 rounded-md border border-[var(--ink-solid)] bg-[var(--ink-solid)] px-3 py-1.5 text-[11px] font-medium text-[var(--ink-solid-fg)]"
                 >
                   Probar Modo Simulación
                 </button>
               )}
             </div>
           ) : (
-            <ol className="mt-2 divide-y divide-[#E4E3DD] border-y border-[#E4E3DD]">
+            <ol className="mt-2 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
               {sortedHotspots.map(
                 ({
                   hotspot,
@@ -254,16 +250,16 @@ export function LowSignalView({
                         style={{ backgroundColor: intensity.dotColor }}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[14px] font-bold tracking-tight text-[#18181B] tabular-nums">
+                        <p className="text-[14px] font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
                           A {formatNumberCL(distanceKm, 1)} km {cardinalShort} —{" "}
                           {nearest.commune.name}
                         </p>
-                        <p className="mt-0.5 text-[12px] text-[#52525B] tabular-nums">
+                        <p className="mt-0.5 text-[12px] text-[var(--text-secondary)] tabular-nums">
                           Intensidad {intensity.label} — Humo hacia el {smokeFull} ·{" "}
                           {formatRelativeTimeEs(hotspot.timestamp)}
                         </p>
                         {hotspot.zoneHint && (
-                          <p className="mt-0.5 text-[11px] text-[#6B6B68]">
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                             Sector: {hotspot.zoneHint} · {cardinalFull} de {location.label}
                           </p>
                         )}
@@ -276,16 +272,16 @@ export function LowSignalView({
           )}
         </section>
 
-        {/* Bottom Action Buttons (Guardar Offline + Compartir SMS — Exact Image 3 Right Phone) */}
+        {/* Bottom Actions */}
         <div className="mt-5 grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={handleSaveOffline}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#D6D5CE] bg-white px-3 py-2.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
             {savedNotice ? (
               <>
-                <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                <Check className="h-3.5 w-3.5 text-[#16A34A]" />
                 <span>Guardado</span>
               </>
             ) : (
@@ -299,11 +295,11 @@ export function LowSignalView({
           <button
             type="button"
             onClick={handleShareSms}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#D6D5CE] bg-white px-3 py-2.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
             {copiedNotice ? (
               <>
-                <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                <Check className="h-3.5 w-3.5 text-[#16A34A]" />
                 <span>Resumen copiado</span>
               </>
             ) : (
@@ -315,8 +311,8 @@ export function LowSignalView({
           </button>
         </div>
 
-        {/* Minimal Footer */}
-        <footer className="mt-5 border-t border-[#E4E3DD] pt-3 text-center font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+        {/* Footer */}
+        <footer className="mt-5 border-t border-[var(--border-subtle)] pt-3 text-center font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums">
           <div>
             {lastUpdatedAt
               ? `Actualizado ${formatRelativeTimeEs(lastUpdatedAt)} · ${formatChileTime(
@@ -325,10 +321,19 @@ export function LowSignalView({
               : "Sin sincronización reciente"}{" "}
             · Datos locales guardados
           </div>
-          <div className="mt-1.5 text-[#52525B]">
-            Emergencias: <a href="tel:130" className="font-semibold underline">CONAF 130</a> ·{" "}
-            <a href="tel:132" className="font-semibold underline">Bomberos 132</a> ·{" "}
-            <a href="tel:133" className="font-semibold underline">Carabineros 133</a>
+          <div className="mt-1.5 text-[var(--text-secondary)]">
+            Emergencias:{" "}
+            <a href="tel:130" className="font-semibold underline">
+              CONAF 130
+            </a>{" "}
+            ·{" "}
+            <a href="tel:132" className="font-semibold underline">
+              Bomberos 132
+            </a>{" "}
+            ·{" "}
+            <a href="tel:133" className="font-semibold underline">
+              Carabineros 133
+            </a>
           </div>
         </footer>
       </main>

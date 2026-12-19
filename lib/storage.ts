@@ -2,6 +2,9 @@ import type { CachedReport, ReferenceLocation } from "./types";
 
 const KEY_LAST_LOCATION = "vigia_araucania_last_location_v1";
 const KEY_CACHED_REPORT = "vigia_araucania_cached_report_v1";
+const KEY_THEME = "vigia_araucania_theme_v1";
+
+export type ThemeMode = "light" | "dark";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
@@ -70,6 +73,26 @@ export function loadCachedReport(): CachedReport | null {
         locationId: parsed.locationId,
       };
     }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveTheme(theme: ThemeMode): void {
+  if (!isBrowser()) return;
+  try {
+    window.localStorage.setItem(KEY_THEME, theme);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadTheme(): ThemeMode | null {
+  if (!isBrowser()) return null;
+  try {
+    const val = window.localStorage.getItem(KEY_THEME);
+    if (val === "dark" || val === "light") return val;
     return null;
   } catch {
     return null;

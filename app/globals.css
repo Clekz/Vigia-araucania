@@ -6,13 +6,79 @@
   --font-mono: var(--font-mono-tech), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+  --bg-app: #fafaf7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #fafaf7;
+  --bg-track: #f4f3ee;
+  --bg-hover: #f4f3ee;
+  --border-subtle: #e4e3dd;
+  --border-strong: #d6d5ce;
+  --border-hairline: #ecebe6;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #6b6b68;
+  --text-faint: #c4c3bc;
+  --ink-solid: #18181b;
+  --ink-solid-fg: #ffffff;
+  --fire-text: #b91c1c;
+  --fire-accent: #c93b2b;
+  --sand-bg: #f5ead5;
+  --sand-border: #e5d7bc;
+  --sand-text: #6e4d1b;
+  --badge-mod-bg: #f4e8d1;
+  --badge-mod-border: #e5cfa3;
+  --badge-mod-text: #92400e;
+  --badge-low-bg: #f1f1ec;
+  --badge-low-border: #dfded7;
+  --badge-low-text: #3f3f46;
+  --risk-pill-ext-bg: #fceceb;
+  --risk-pill-ext-border: #e8b4ae;
+  --risk-pill-ext-text: #991b1b;
+  --map-canvas-bg: #f2f1ec;
+  color-scheme: light;
+}
+
+html.dark {
+  --bg-app: #0e0f11;
+  --bg-surface: #141619;
+  --bg-subtle: #1a1d22;
+  --bg-track: #1f2329;
+  --bg-hover: #242931;
+  --border-subtle: #262a32;
+  --border-strong: #323842;
+  --border-hairline: #21252c;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #84848e;
+  --text-faint: #464c57;
+  --ink-solid: #f4f4f5;
+  --ink-solid-fg: #0e0f11;
+  --fire-text: #f87171;
+  --fire-accent: #dc2626;
+  --sand-bg: #241e14;
+  --sand-border: #3d311d;
+  --sand-text: #e7c68b;
+  --badge-mod-bg: #2b2213;
+  --badge-mod-border: #4d3b1c;
+  --badge-mod-text: #f6c473;
+  --badge-low-bg: #1e2228;
+  --badge-low-border: #303640;
+  --badge-low-text: #d4d4d8;
+  --risk-pill-ext-bg: #2d1616;
+  --risk-pill-ext-border: #5c2626;
+  --risk-pill-ext-text: #fca5a5;
+  --map-canvas-bg: #121417;
+  color-scheme: dark;
+}
+
 html,
 body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #fafaf7;
-  color: #18181b;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
@@ -23,12 +89,17 @@ body {
 /* Leaflet Cartographic Overrides */
 .leaflet-container {
   font-family: var(--font-sans-ui), "Inter", ui-sans-serif, sans-serif;
-  background-color: #f2f1ec;
+  background-color: var(--map-canvas-bg);
 }
 
-/* Editorial quiet monochrome tint applied ONLY to light topographic map tiles */
+/* Editorial quiet monochrome tint for light topographic map tiles */
 .vigia-map-editorial .leaflet-tile-pane {
   filter: grayscale(0.88) brightness(1.04) contrast(0.95) sepia(0.06);
+}
+
+/* Dark cartographic topography when Dark Mode + Mapa is active */
+html.dark .vigia-map-editorial .leaflet-tile-pane {
+  filter: grayscale(1) invert(0.92) brightness(0.86) contrast(1.08);
 }
 
 /* Subtle attenuation on Satellite tile pane so fire, smoke, wind and labels stand out immediately */
@@ -37,25 +108,30 @@ body {
 }
 
 .leaflet-control-attribution {
-  background-color: rgba(250, 250, 247, 0.85) !important;
+  background-color: var(--bg-surface) !important;
+  opacity: 0.88;
   font-size: 9px !important;
-  color: #6b6b68 !important;
+  color: var(--text-muted) !important;
   padding: 1px 6px !important;
 }
 
+.leaflet-control-attribution a {
+  color: var(--text-secondary) !important;
+}
+
 .leaflet-tooltip {
-  background: rgba(24, 24, 27, 0.94);
-  color: #fafaf7;
+  background: rgba(18, 19, 23, 0.96);
+  color: #f4f4f5;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 5px;
   padding: 5px 8px;
   font-size: 11px;
   font-weight: 500;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
 }
 
 .leaflet-tooltip-top::before {
-  border-top-color: rgba(24, 24, 27, 0.94);
+  border-top-color: rgba(18, 19, 23, 0.96);
 }
 
 /* Clean custom DivIcon containers */
@@ -82,7 +158,7 @@ body {
   align-items: center;
   padding: 2px 6px;
   border-radius: 3px;
-  background: rgba(9, 9, 11, 0.76);
+  background: rgba(9, 9, 11, 0.78);
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(2px);
@@ -152,7 +228,7 @@ input[type="range"].vigia-timeline-range {
   appearance: none;
   width: 100%;
   height: 2px;
-  background: #d6d5ce;
+  background: var(--border-strong);
   border-radius: 1px;
   outline: none;
 }
@@ -163,18 +239,18 @@ input[type="range"].vigia-timeline-range::-webkit-slider-thumb {
   width: 10px;
   height: 14px;
   border-radius: 2px;
-  background: #18181b;
+  background: var(--ink-solid);
   cursor: pointer;
-  border: 1px solid #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 input[type="range"].vigia-timeline-range::-moz-range-thumb {
   width: 10px;
   height: 14px;
   border-radius: 2px;
-  background: #18181b;
+  background: var(--ink-solid);
   cursor: pointer;
-  border: 1px solid #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }

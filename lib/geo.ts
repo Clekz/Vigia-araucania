@@ -619,28 +619,28 @@ export function describeIntensity(
   if (frp >= 85) {
     return {
       label: "Extrema",
-      dotColor: "#B91C1C",
-      textColor: "text-[#991B1B]",
+      dotColor: "#DC2626",
+      textColor: "text-[var(--fire-text)]",
     };
   }
   if (frp >= 35) {
     return {
       label: "Alta",
-      dotColor: "#DC2626",
-      textColor: "text-[#B91C1C]",
+      dotColor: "#EF4444",
+      textColor: "text-[var(--fire-text)]",
     };
   }
   if (frp >= 12 || confidence === "high") {
     return {
       label: "Moderada",
       dotColor: "#D97706",
-      textColor: "text-[#B45309]",
+      textColor: "text-[#D97706]",
     };
   }
   return {
     label: "Baja",
     dotColor: "#EAB308",
-    textColor: "text-[#A16207]",
+    textColor: "text-[#CA8A04]",
   };
 }
 

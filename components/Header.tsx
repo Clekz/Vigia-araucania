@@ -1,8 +1,9 @@
 "use client";
 
-import { Info, Loader2, Navigation, Radio, RefreshCw } from "lucide-react";
+import { Info, Loader2, Moon, Navigation, Radio, RefreshCw, Sun } from "lucide-react";
 import { COMMUNES } from "@/lib/communes";
 import { formatCoordsDMS } from "@/lib/geo";
+import type { ThemeMode } from "@/lib/storage";
 import type { ReferenceLocation } from "@/lib/types";
 import { VigiaLogo } from "./VigiaLogo";
 
@@ -15,6 +16,8 @@ interface HeaderProps {
   onToggleSimulation: (sim: boolean) => void;
   isLowSignal: boolean;
   onToggleLowSignal: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onOpenMethodology: () => void;
   onRefresh: () => void;
   isLoading: boolean;
@@ -30,13 +33,15 @@ export function Header({
   onToggleSimulation,
   isLowSignal,
   onToggleLowSignal,
+  theme,
+  onToggleTheme,
   onOpenMethodology,
   onRefresh,
   isLoading,
   viewportCenter,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E4E3DD] bg-[#FFFFFF]">
+    <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
       <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-4">
         {/* Left: Bespoke Topographic Logo + Commune Selector (Desktop) */}
         <div className="flex min-w-0 items-center gap-3">
@@ -47,11 +52,13 @@ export function Header({
             <VigiaLogo compact={false} />
           </span>
 
-          {/* Vertical Hairline Divider + Commune Selector (Desktop) */}
-          <div className="hidden h-5 w-px bg-[#E4E3DD] lg:block" />
+          <div className="hidden h-5 w-px bg-[var(--border-subtle)] lg:block" />
 
           <div className="hidden items-center gap-1.5 lg:flex">
-            <label htmlFor="header-commune-select" className="text-[11px] text-[#6B6B68]">
+            <label
+              htmlFor="header-commune-select"
+              className="text-[11px] text-[var(--text-muted)]"
+            >
               Comuna:
             </label>
             <select
@@ -60,7 +67,7 @@ export function Header({
               onChange={(e) => {
                 if (e.target.value !== "gps") onSelectCommune(e.target.value);
               }}
-              className="rounded-md border border-[#D6D5CE] bg-[#FAFAF7] px-2 py-1 text-xs font-semibold text-[#18181B] outline-none transition-colors hover:border-[#A1A1AA] focus:border-[#18181B]"
+              className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] outline-none transition-colors hover:border-[var(--text-secondary)] focus:border-[var(--text-primary)]"
             >
               {location.isGps && <option value="gps">{location.label}</option>}
               <optgroup label="Cautín">
@@ -85,7 +92,7 @@ export function Header({
               disabled={gpsLoading}
               title="Usar mi ubicación GPS"
               aria-label="Usar mi ubicación GPS"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#D6D5CE] bg-[#FAFAF7] text-[#52525B] transition-colors hover:border-[#18181B] hover:text-[#18181B] disabled:opacity-50"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)] disabled:opacity-50"
             >
               {gpsLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -96,26 +103,26 @@ export function Header({
           </div>
         </div>
 
-        {/* Center/Right Controls — Flat Architectural Chrome */}
-        <div className="flex items-center gap-2">
+        {/* Right Controls — Flat Architectural Chrome */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Live / Simulation Segmented Switch */}
           <div
             role="group"
             aria-label="Origen de datos"
-            className="inline-flex items-center rounded-md border border-[#D6D5CE] bg-[#F4F3EE] p-0.5 text-[11px] font-medium"
+            className="inline-flex items-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-track)] p-0.5 text-[11px] font-medium"
           >
             <button
               type="button"
               onClick={() => onToggleSimulation(false)}
               className={`inline-flex items-center gap-1 rounded-xs px-2 py-1 transition-colors sm:gap-1.5 sm:px-2.5 ${
                 !isSimulation
-                  ? "bg-white text-[#18181B] shadow-2xs"
-                  : "text-[#6B6B68] hover:text-[#18181B]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  !isSimulation ? "bg-[#C93B2B]" : "bg-[#A1A1AA]"
+                  !isSimulation ? "bg-[#DC2626]" : "bg-[var(--text-faint)]"
                 }`}
               />
               <span>Vivo</span>
@@ -125,13 +132,13 @@ export function Header({
               onClick={() => onToggleSimulation(true)}
               className={`inline-flex items-center gap-1 rounded-xs px-2 py-1 transition-colors sm:gap-1.5 sm:px-2.5 ${
                 isSimulation
-                  ? "bg-white text-[#18181B] shadow-2xs"
-                  : "text-[#6B6B68] hover:text-[#18181B]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-2xs"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isSimulation ? "bg-[#B45309]" : "bg-[#A1A1AA]"
+                  isSimulation ? "bg-[#D97706]" : "bg-[var(--text-faint)]"
                 }`}
               />
               <span className="sm:hidden">Sim.</span>
@@ -146,20 +153,35 @@ export function Header({
             aria-pressed={isLowSignal}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-medium transition-colors sm:px-2.5 ${
               isLowSignal
-                ? "border-[#18181B] bg-[#18181B] text-white"
-                : "border-[#D6D5CE] bg-white text-[#18181B] hover:bg-[#F4F3EE]"
+                ? "border-[var(--ink-solid)] bg-[var(--ink-solid)] text-[var(--ink-solid-fg)]"
+                : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             }`}
           >
             <Radio className="h-3.5 w-3.5" />
-            <span>Baja Señal</span>
+            <span className="hidden xs:inline sm:inline">Baja Señal</span>
           </button>
 
-          {/* Desktop Live DMS Coordinates + Refresh + Methodology */}
-          <div className="hidden items-center gap-2 border-l border-[#E4E3DD] pl-3 xl:flex">
-            <span className="font-mono text-[11px] text-[#6B6B68] tabular-nums">
+          {/* Desktop Live DMS Coordinates */}
+          <div className="hidden items-center gap-2 border-l border-[var(--border-subtle)] pl-3 xl:flex">
+            <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
               {formatCoordsDMS(viewportCenter[0], viewportCenter[1])}
             </span>
           </div>
+
+          {/* Dark / Light Mode Toggle */}
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+            title={theme === "dark" ? "Modo claro" : "Modo oscuro"}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-3.5 w-3.5" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" />
+            )}
+          </button>
 
           {!isSimulation && (
             <button
@@ -168,7 +190,7 @@ export function Header({
               disabled={isLoading}
               title="Actualizar datos satelitales y clima"
               aria-label="Actualizar datos"
-              className="hidden h-7 w-7 items-center justify-center rounded-md border border-[#D6D5CE] bg-white text-[#52525B] transition-colors hover:bg-[#F4F3EE] hover:text-[#18181B] disabled:opacity-50 sm:inline-flex"
+              className="hidden h-7 w-7 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 sm:inline-flex"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
             </button>
@@ -179,7 +201,7 @@ export function Header({
             onClick={onOpenMethodology}
             title="Metodología, fuentes y aviso legal"
             aria-label="Metodología y datos"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[#D6D5CE] bg-white text-[#52525B] transition-colors hover:bg-[#F4F3EE] hover:text-[#18181B]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             <Info className="h-3.5 w-3.5" />
           </button>

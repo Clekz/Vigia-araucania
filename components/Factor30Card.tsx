@@ -25,21 +25,19 @@ function getRiskStyle(risk: RiskLevel): { badge: string; showIcon: boolean } {
       };
     case "Moderado":
       return {
-        badge: "bg-[#F4E8D1] text-[#92400E] border border-[#E5CFA3]",
+        badge:
+          "bg-[var(--badge-mod-bg)] text-[var(--badge-mod-text)] border border-[var(--badge-mod-border)]",
         showIcon: false,
       };
     default:
       return {
-        badge: "bg-[#F1F1EC] text-[#3F3F46] border border-[#DFDED7]",
+        badge:
+          "bg-[var(--badge-low-bg)] text-[var(--badge-low-text)] border border-[var(--badge-low-border)]",
         showIcon: false,
       };
   }
 }
 
-/**
- * Clean Swiss-editorial meteorological block:
- * Single telemetry line + status pill + discreet (?) tooltip/popover explaining 30-30-30 thresholds.
- */
 export function Factor30Card({
   weather,
   weatherLoading,
@@ -67,30 +65,41 @@ export function Factor30Card({
   }, [infoOpen]);
 
   return (
-    <section className="border-b border-[#E4E3DD] px-4 py-3.5">
-      <div className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
+    <section className="border-b border-[var(--border-subtle)] px-4 py-3.5">
+      <div className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
         Factor Meteorológico 30-30-30
       </div>
 
       {weatherLoading && !weather ? (
         <div className="mt-2.5 space-y-2 animate-pulse">
-          <div className="h-9 w-full rounded-md bg-[#F0EFEA]" />
-          <div className="h-4 w-32 rounded-sm bg-[#F0EFEA]" />
+          <div className="h-9 w-full rounded-md bg-[var(--bg-track)]" />
+          <div className="h-4 w-32 rounded-sm bg-[var(--bg-track)]" />
         </div>
       ) : weather ? (
         <>
-          {/* Single crisp boxed telemetry strip */}
-          <div className="mt-2.5 flex items-center justify-between rounded-md border border-[#D6D5CE] bg-[#FAFAF7] px-3 py-2">
-            <div className="flex items-baseline gap-2 font-mono text-[13.5px] font-semibold tracking-tight text-[#18181B] tabular-nums">
-              <span className={weather.factor30.tempExceeded ? "text-[#C93B2B]" : ""}>
+          <div className="mt-2.5 flex items-center justify-between rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 py-2">
+            <div className="flex items-baseline gap-2 font-mono text-[13.5px] font-semibold tracking-tight text-[var(--text-primary)] tabular-nums">
+              <span
+                className={
+                  weather.factor30.tempExceeded ? "text-[var(--fire-text)]" : ""
+                }
+              >
                 {formatNumberCL(weather.temperature, 0)}°C
               </span>
-              <span className="text-[#C4C3BC]">·</span>
-              <span className={weather.factor30.humidityExceeded ? "text-[#C93B2B]" : ""}>
+              <span className="text-[var(--text-faint)]">·</span>
+              <span
+                className={
+                  weather.factor30.humidityExceeded ? "text-[var(--fire-text)]" : ""
+                }
+              >
                 {weather.humidity}% HR
               </span>
-              <span className="text-[#C4C3BC]">·</span>
-              <span className={weather.factor30.windExceeded ? "text-[#C93B2B]" : ""}>
+              <span className="text-[var(--text-faint)]">·</span>
+              <span
+                className={
+                  weather.factor30.windExceeded ? "text-[var(--fire-text)]" : ""
+                }
+              >
                 {formatNumberCL(weather.windSpeed, 0)} km/h{" "}
                 {bearingToShortCardinal(weather.windDirection)}
               </span>
@@ -100,7 +109,7 @@ export function Factor30Card({
               title={`Propagación hacia ${weather.downwindDirection}° ${bearingToShortCardinal(
                 weather.downwindDirection
               )}`}
-              className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-[#18181B]"
+              className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-[var(--text-primary)]"
             >
               <svg
                 viewBox="0 0 16 16"
@@ -120,7 +129,6 @@ export function Factor30Card({
             </span>
           </div>
 
-          {/* Status Pill + Discreet (?) Threshold Info Popover */}
           <div className="mt-2.5 flex items-center gap-1.5">
             {(() => {
               const st = getRiskStyle(weather.factor30.riskLevel);
@@ -145,7 +153,7 @@ export function Factor30Card({
                 onClick={() => setInfoOpen((v) => !v)}
                 aria-expanded={infoOpen}
                 aria-label="Explicación de los umbrales 30-30-30"
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-[#F4F3EE] hover:text-[#18181B]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
               </button>
@@ -153,12 +161,12 @@ export function Factor30Card({
               {infoOpen && (
                 <div
                   role="tooltip"
-                  className="absolute top-full left-0 z-40 mt-1.5 w-60 rounded-md border border-[#D6D5CE] bg-[#FFFFFF] p-2.5 text-[11px] text-[#3F3F46] shadow-md"
+                  className="absolute top-full left-0 z-40 mt-1.5 w-60 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-2.5 text-[11px] text-[var(--text-secondary)] shadow-lg"
                 >
-                  <div className="font-display text-[10px] font-semibold tracking-[0.05em] text-[#18181B] uppercase">
+                  <div className="font-display text-[10px] font-semibold tracking-[0.05em] text-[var(--text-primary)] uppercase">
                     Regla operacional 30-30-30
                   </div>
-                  <p className="mt-1 leading-snug text-[#52525B]">
+                  <p className="mt-1 leading-snug text-[var(--text-secondary)]">
                     El riesgo extremo de propagación se activa al coincidir tres umbrales:
                   </p>
                   <ul className="mt-1.5 space-y-1 font-mono text-[10.5px] tabular-nums">
@@ -167,8 +175,8 @@ export function Factor30Card({
                       <span
                         className={
                           weather.factor30.tempExceeded
-                            ? "font-semibold text-[#C93B2B]"
-                            : "text-[#71717A]"
+                            ? "font-semibold text-[var(--fire-text)]"
+                            : "text-[var(--text-muted)]"
                         }
                       >
                         {formatNumberCL(weather.temperature, 0)}°C
@@ -179,8 +187,8 @@ export function Factor30Card({
                       <span
                         className={
                           weather.factor30.humidityExceeded
-                            ? "font-semibold text-[#C93B2B]"
-                            : "text-[#71717A]"
+                            ? "font-semibold text-[var(--fire-text)]"
+                            : "text-[var(--text-muted)]"
                         }
                       >
                         {weather.humidity}%
@@ -191,8 +199,8 @@ export function Factor30Card({
                       <span
                         className={
                           weather.factor30.windExceeded
-                            ? "font-semibold text-[#C93B2B]"
-                            : "text-[#71717A]"
+                            ? "font-semibold text-[var(--fire-text)]"
+                            : "text-[var(--text-muted)]"
                         }
                       >
                         {formatNumberCL(weather.windSpeed, 0)} km/h
@@ -205,13 +213,13 @@ export function Factor30Card({
           </div>
         </>
       ) : (
-        <p className="mt-2 text-xs text-[#6B6B68]">
+        <p className="mt-2 text-xs text-[var(--text-muted)]">
           Sin lectura meteorológica disponible.
         </p>
       )}
 
       {gpsError && (
-        <p className="mt-2 text-[11px] text-[#C93B2B]" role="alert">
+        <p className="mt-2 text-[11px] text-[var(--fire-text)]" role="alert">
           {gpsError}
         </p>
       )}

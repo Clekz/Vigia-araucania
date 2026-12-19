@@ -48,6 +48,7 @@ export interface WildfireMapProps {
   onChangeBaseLayer: (layer: BaseLayerId) => void;
   onRequestGps: () => void;
   onViewportCenterChange?: (lat: number, lon: number) => void;
+  isDark: boolean;
 }
 
 /**
@@ -859,15 +860,15 @@ function MapTopRightControls({
       <div
         role="group"
         aria-label="Capa base"
-        className="inline-flex items-center overflow-hidden rounded-md border border-[#D6D5CE] bg-white p-0.5 text-[11px] font-medium shadow-xs"
+        className="inline-flex items-center overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-0.5 text-[11px] font-medium shadow-xs"
       >
         <button
           type="button"
           onClick={() => onChangeBaseLayer("map")}
           className={`rounded-xs px-2.5 py-1 transition-colors ${
             baseLayer === "map"
-              ? "bg-[#18181B] text-white"
-              : "text-[#52525B] hover:text-[#18181B]"
+              ? "bg-[var(--ink-solid)] text-[var(--ink-solid-fg)]"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           }`}
         >
           Mapa
@@ -877,20 +878,20 @@ function MapTopRightControls({
           onClick={() => onChangeBaseLayer("satellite")}
           className={`rounded-xs px-2.5 py-1 transition-colors ${
             baseLayer === "satellite"
-              ? "bg-[#18181B] text-white"
-              : "text-[#52525B] hover:text-[#18181B]"
+              ? "bg-[var(--ink-solid)] text-[var(--ink-solid-fg)]"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           }`}
         >
           Satélite
         </button>
       </div>
 
-      <div className="flex flex-col overflow-hidden rounded-md border border-[#D6D5CE] bg-white shadow-xs">
+      <div className="flex flex-col overflow-hidden rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xs">
         <button
           type="button"
           onClick={() => map.zoomIn()}
           aria-label="Acercar mapa"
-          className="flex h-8 w-8 items-center justify-center border-b border-[#E4E3DD] text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+          className="flex h-8 w-8 items-center justify-center border-b border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -898,7 +899,7 @@ function MapTopRightControls({
           type="button"
           onClick={() => map.zoomOut()}
           aria-label="Alejar mapa"
-          className="flex h-8 w-8 items-center justify-center border-b border-[#E4E3DD] text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+          className="flex h-8 w-8 items-center justify-center border-b border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
@@ -907,7 +908,7 @@ function MapTopRightControls({
           onClick={onRequestGps}
           title="Centrar en mi ubicación GPS"
           aria-label="Usar mi ubicación"
-          className="flex h-8 w-8 items-center justify-center text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+          className="flex h-8 w-8 items-center justify-center text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
         >
           <Crosshair className="h-3.5 w-3.5" />
         </button>
@@ -929,9 +930,12 @@ export default function WildfireMap({
   onChangeBaseLayer,
   onRequestGps,
   onViewportCenterChange,
+  isDark,
 }: WildfireMapProps) {
   const [scaleInfo, setScaleInfo] = useState({ km: 10, widthPx: 86 });
   const isSatellite = baseLayer === "satellite";
+  // Both Satellite and Dark-Mode Mapa use high-contrast light atmospheric overlays & dark city pills
+  const isDarkCanvas = isSatellite || isDark;
   const activeLayer = BASE_LAYERS[baseLayer];
 
   const selectedHotspot = useMemo(
@@ -1021,7 +1025,7 @@ export default function WildfireMap({
           weather={weather}
           showSmoke={showSmoke}
           showWindFlow={showWindFlow}
-          isSatellite={isSatellite}
+          isSatellite={isDarkCanvas}
         />
 
         {/* URBAN PERIMETER POLYGONS + HIGH-CONTRAST MICRO-LABELS (rendered in markerPane z-600 ABOVE smoke) */}
@@ -1029,7 +1033,7 @@ export default function WildfireMap({
           const isDirect = impact?.exposure === "direct";
           const isSmoke = impact?.exposure === "smoke";
 
-          const strokeColor = isSatellite
+          const strokeColor = isDarkCanvas
             ? isDirect
               ? "#F87171"
               : "#E4E4E7"
@@ -1039,7 +1043,7 @@ export default function WildfireMap({
             ? "#52525B"
             : "#71717A";
 
-          const fillColor = isSatellite
+          const fillColor = isDarkCanvas
             ? isDirect
               ? "#EF4444"
               : "#FFFFFF"
@@ -1068,7 +1072,7 @@ export default function WildfireMap({
                   opacity: isDirect ? 0.9 : 0.72,
                   dashArray: "4 3",
                   fillColor,
-                  fillOpacity: isDirect ? 0.14 : isSatellite ? 0.1 : 0.06,
+                  fillOpacity: isDirect ? 0.14 : isDarkCanvas ? 0.1 : 0.06,
                 }}
                 eventHandlers={
                   srcHotspot
@@ -1079,7 +1083,7 @@ export default function WildfireMap({
               <Marker
                 position={[locality.lat, locality.lon]}
                 zIndexOffset={isDirect ? 900 : 750}
-                icon={createUrbanLabelIcon(locality, subLabel, isSatellite, isDirect)}
+                icon={createUrbanLabelIcon(locality, subLabel, isDarkCanvas, isDirect)}
                 eventHandlers={
                   srcHotspot
                     ? { click: () => onSelectHotspot(srcHotspot) }
@@ -1090,7 +1094,7 @@ export default function WildfireMap({
           );
         })}
 
-        {/* Primary communes outside active plumes: clean micro-labels on Satellite (no Esri overlay), quiet pins on Map */}
+        {/* Primary communes outside active plumes: clean micro-labels on Satellite, quiet pins on Map */}
         {ambientCommunes.map((c) =>
           isSatellite ? (
             <Marker
@@ -1106,9 +1110,9 @@ export default function WildfireMap({
               center={[c.lat, c.lon]}
               radius={2.4}
               pathOptions={{
-                color: "#3F3F46",
+                color: isDark ? "#E4E4E7" : "#3F3F46",
                 weight: 1,
-                fillColor: "#FAFAF7",
+                fillColor: isDark ? "#141619" : "#FAFAF7",
                 fillOpacity: 0.9,
               }}
             >
@@ -1187,26 +1191,32 @@ export default function WildfireMap({
       </MapContainer>
 
       {/* Bottom-Left Cartographic Scale Bar + North Arrow */}
-      <div className="pointer-events-none absolute bottom-4 left-4 z-[430] hidden items-center gap-2.5 rounded-md border border-[#E4E3DD] bg-[#FFFFFF]/96 px-2.5 py-1.5 shadow-xs lg:flex">
+      <div className="pointer-events-none absolute bottom-4 left-4 z-[430] hidden items-center gap-2.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 shadow-xs lg:flex">
         <div className="flex flex-col">
-          <div className="flex justify-between font-mono text-[9px] font-medium text-[#52525B] tabular-nums">
+          <div className="flex justify-between font-mono text-[9px] font-medium text-[var(--text-secondary)] tabular-nums">
             <span>0</span>
             <span>{formatNumberCL(scaleInfo.km / 2, scaleInfo.km < 2 ? 1 : 0)}</span>
             <span>{formatNumberCL(scaleInfo.km, scaleInfo.km < 2 ? 1 : 0)} km</span>
           </div>
           <div
-            className="mt-0.5 flex h-1.5 border-x border-b border-[#18181B]"
+            className="mt-0.5 flex h-1.5 border-x border-b border-[var(--ink-solid)]"
             style={{ width: `${scaleInfo.widthPx}px` }}
           >
-            <div className="w-1/2 bg-[#18181B]" />
-            <div className="w-1/2 bg-white" />
+            <div className="w-1/2 bg-[var(--ink-solid)]" />
+            <div className="w-1/2 bg-[var(--bg-surface)]" />
           </div>
         </div>
 
-        <div className="flex flex-col items-center border-l border-[#E4E3DD] pl-2 leading-none">
-          <span className="font-mono text-[8.5px] font-semibold text-[#52525B]">N</span>
-          <svg viewBox="0 0 12 14" className="mt-0.5 h-3 w-2.5" aria-hidden="true">
-            <path d="M6 1 L10.5 12 L6 9.5 L1.5 12 Z" fill="#18181B" />
+        <div className="flex flex-col items-center border-l border-[var(--border-subtle)] pl-2 leading-none">
+          <span className="font-mono text-[8.5px] font-semibold text-[var(--text-secondary)]">
+            N
+          </span>
+          <svg
+            viewBox="0 0 12 14"
+            className="mt-0.5 h-3 w-2.5 text-[var(--text-primary)]"
+            aria-hidden="true"
+          >
+            <path d="M6 1 L10.5 12 L6 9.5 L1.5 12 Z" fill="currentColor" />
           </svg>
         </div>
       </div>

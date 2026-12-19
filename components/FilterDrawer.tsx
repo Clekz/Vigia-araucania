@@ -15,10 +15,6 @@ interface FilterDrawerProps {
   onToggleUrbanZones: (v: boolean) => void;
 }
 
-/**
- * Plain-language everyday filters visible by default;
- * technical satellite parameters (FRP MW, confidence levels, false-positive threshold) tucked cleanly inside "Avanzado".
- */
 export function FilterDrawer({
   filters,
   onChange,
@@ -44,15 +40,15 @@ export function FilterDrawer({
   };
 
   return (
-    <div className="border-t border-[#E4E3DD] bg-[#FAFAF7] px-4 py-3">
+    <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3">
       <div className="flex items-center justify-between">
-        <span className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
+        <span className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
           Filtros y Mapa
         </span>
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#6B6B68] transition-colors hover:text-[#18181B]"
+          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
         >
           <span>Avanzado</span>
           {showAdvanced ? (
@@ -76,8 +72,8 @@ export function FilterDrawer({
           }
           className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-left text-[11px] font-medium transition-colors ${
             filters.hideFalsePositives
-              ? "border-[#18181B] bg-white text-[#18181B]"
-              : "border-[#D6D5CE] bg-[#FAFAF7] text-[#6B6B68] hover:text-[#18181B]"
+              ? "border-[var(--ink-solid)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           }`}
         >
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
@@ -97,8 +93,8 @@ export function FilterDrawer({
           }
           className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-left text-[11px] font-medium transition-colors ${
             onlyIntense
-              ? "border-[#18181B] bg-white text-[#18181B]"
-              : "border-[#D6D5CE] bg-[#FAFAF7] text-[#6B6B68] hover:text-[#18181B]"
+              ? "border-[var(--ink-solid)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           }`}
         >
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
@@ -113,8 +109,8 @@ export function FilterDrawer({
           onClick={() => onToggleSmoke(!showSmoke)}
           className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-left text-[11px] font-medium transition-colors ${
             showSmoke
-              ? "border-[#18181B] bg-white text-[#18181B]"
-              : "border-[#D6D5CE] bg-[#FAFAF7] text-[#6B6B68] hover:text-[#18181B]"
+              ? "border-[var(--ink-solid)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           }`}
         >
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
@@ -129,8 +125,8 @@ export function FilterDrawer({
           onClick={() => onToggleWindFlow(!showWindFlow)}
           className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-left text-[11px] font-medium transition-colors ${
             showWindFlow
-              ? "border-[#18181B] bg-white text-[#18181B]"
-              : "border-[#D6D5CE] bg-[#FAFAF7] text-[#6B6B68] hover:text-[#18181B]"
+              ? "border-[var(--ink-solid)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+              : "border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           }`}
         >
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
@@ -142,11 +138,11 @@ export function FilterDrawer({
 
       {/* Technical Controls — Strictly inside "Avanzado" */}
       {showAdvanced && (
-        <div className="mt-2.5 space-y-2.5 border-t border-[#E4E3DD] pt-2.5">
+        <div className="mt-2.5 space-y-2.5 border-t border-[var(--border-subtle)] pt-2.5">
           <div>
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#52525B]">Potencia mínima (FRP)</span>
-              <span className="font-semibold text-[#18181B] tabular-nums">
+              <span className="text-[var(--text-secondary)]">Potencia mínima (FRP)</span>
+              <span className="font-mono font-semibold text-[var(--text-primary)] tabular-nums">
                 ≥ {filters.minFrp} MW
               </span>
             </div>
@@ -164,7 +160,9 @@ export function FilterDrawer({
           </div>
 
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] text-[#52525B]">Confianza satelital</span>
+            <span className="text-[11px] text-[var(--text-secondary)]">
+              Confianza satelital
+            </span>
             <div className="inline-flex gap-1">
               {(
                 [
@@ -179,8 +177,8 @@ export function FilterDrawer({
                   onClick={() => toggleConfidence(k)}
                   className={`rounded-xs border px-2 py-0.5 text-[10px] font-medium transition-colors ${
                     filters.confidences[k]
-                      ? "border-[#18181B] bg-[#18181B] text-white"
-                      : "border-[#D6D5CE] bg-white text-[#6B6B68]"
+                      ? "border-[var(--ink-solid)] bg-[var(--ink-solid)] text-[var(--ink-solid-fg)]"
+                      : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
                   }`}
                 >
                   {l}
@@ -189,7 +187,7 @@ export function FilterDrawer({
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between text-[11px] text-[#52525B]">
+          <label className="flex cursor-pointer items-center justify-between text-[11px] text-[var(--text-secondary)]">
             <span>Ocultar falsos positivos (conf. baja / &lt;8 MW)</span>
             <input
               type="checkbox"
@@ -197,24 +195,24 @@ export function FilterDrawer({
               onChange={(e) =>
                 onChange({ ...filters, hideFalsePositives: e.target.checked })
               }
-              className="h-3.5 w-3.5 accent-[#18181B]"
+              className="h-3.5 w-3.5 accent-[#DC2626]"
             />
           </label>
 
-          <label className="flex cursor-pointer items-center justify-between text-[11px] text-[#52525B]">
+          <label className="flex cursor-pointer items-center justify-between text-[11px] text-[var(--text-secondary)]">
             <span>Perímetros urbanos</span>
             <input
               type="checkbox"
               checked={showUrbanZones}
               onChange={(e) => onToggleUrbanZones(e.target.checked)}
-              className="h-3.5 w-3.5 accent-[#18181B]"
+              className="h-3.5 w-3.5 accent-[#DC2626]"
             />
           </label>
         </div>
       )}
 
       {/* Simple Everyday Legend */}
-      <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1 border-t border-[#E4E3DD] pt-2.5 text-[10.5px] text-[#52525B]">
+      <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1 border-t border-[var(--border-subtle)] pt-2.5 text-[10.5px] text-[var(--text-secondary)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#DC2626]" />
           Frente de fuego
@@ -228,7 +226,7 @@ export function FilterDrawer({
           Humo
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-3 rounded-xs border border-dashed border-[#52525B]" />
+          <span className="h-2.5 w-3 rounded-xs border border-dashed border-[var(--text-secondary)]" />
           Zona urbana
         </span>
       </div>
