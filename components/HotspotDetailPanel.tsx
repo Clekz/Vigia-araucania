@@ -69,20 +69,20 @@ export function HotspotDetailPanel({
   return (
     <section className="flex-1 overflow-y-auto px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-medium tracking-[0.09em] text-[#6B6B68] uppercase">
+        <span className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
           Telemetría de Foco Activo
         </span>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1 font-mono text-[10.5px] font-medium text-[#52525B] transition-colors hover:text-[#18181B]"
+          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] transition-colors hover:text-[#18181B]"
         >
           <ArrowLeft className="h-3 w-3" />
           Lista
         </button>
       </div>
 
-      <h2 className="mt-2 text-[15px] font-bold tracking-tight text-[#18181B]">
+      <h2 className="font-display mt-2 text-[15.5px] font-bold tracking-[-0.01em] text-[#18181B]">
         {title}
       </h2>
       <p className="font-mono text-[11px] text-[#6B6B68]">

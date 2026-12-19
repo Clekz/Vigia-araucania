@@ -407,10 +407,10 @@ export function VigiaApp() {
             ) : (
               <section className="flex-1 overflow-y-auto px-4 py-3.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-mono text-[10px] font-medium tracking-[0.09em] text-[#6B6B68] uppercase">
+                  <h2 className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
                     Propagación y Localidades
                   </h2>
-                  <span className="font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+                  <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums">
                     {visibleHotspots.length}
                   </span>
                 </div>

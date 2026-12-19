@@ -44,13 +44,13 @@ export function FilterDrawer({
   return (
     <div className="border-t border-[#E4E3DD] bg-[#FAFAF7] px-4 py-3">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] font-medium tracking-[0.09em] text-[#6B6B68] uppercase">
+        <span className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
           Filtros y Capas
         </span>
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#6B6B68] transition-colors hover:text-[#18181B]"
+          className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-[#6B6B68] transition-colors hover:text-[#18181B]"
         >
           <span>Avanzado</span>
           {showAdvanced ? (

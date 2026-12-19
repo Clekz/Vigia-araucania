@@ -50,14 +50,14 @@ export function VigiaLogo({ compact = false }: VigiaLogoProps) {
 
       <div className="flex flex-col leading-none">
         <span
-          className={`font-bold tracking-[0.06em] text-[#18181B] uppercase ${
-            compact ? "text-[11px]" : "text-[12.5px]"
+          className={`font-display font-bold tracking-[0.04em] text-[#18181B] uppercase ${
+            compact ? "text-[11.5px]" : "text-[13.5px]"
           }`}
         >
           VIGÍA
         </span>
         <span
-          className={`mt-0.5 font-medium tracking-[0.11em] text-[#52525B] uppercase ${
+          className={`font-display mt-0.5 font-medium tracking-[0.09em] text-[#52525B] uppercase ${
             compact ? "text-[8.5px]" : "text-[9.5px]"
           }`}
         >

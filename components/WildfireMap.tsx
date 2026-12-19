@@ -266,9 +266,7 @@ function FireAtmosphereCanvas({
         ctx.restore();
       }
 
-      // Project visible hotspots and draw in layers:
-      // Layer A: Organic Smoke Plumes (behind fire front glow for realistic depth)
-      // Layer B: Charred Burn Scars + Glowing Fire Front Edges + Embers
+      // Project visible hotspots for layered Fire + Volumetric Smoke rendering
       const projected = spreadItems.map(({ hotspot, model }) => {
         const centerPt = map.latLngToContainerPoint([hotspot.lat, hotspot.lon]);
         const tipCoord = model.centerline[model.centerline.length - 1] ?? [
@@ -284,6 +282,8 @@ function FireAtmosphereCanvas({
           centerPt,
           tipPt,
           plumePx,
+          smokePolyPts: model.smokePlumePolygon.map((c) => map.latLngToContainerPoint(c)),
+          emberPolyPts: model.emberZonePolygon.map((c) => map.latLngToContainerPoint(c)),
           perimeterPts: model.fireFrontPolygon.map((c) => map.latLngToContainerPoint(c)),
           frontArcPts: model.activeFrontEdges.map((arc) =>
             arc.map((c) => map.latLngToContainerPoint(c))
@@ -292,73 +292,92 @@ function FireAtmosphereCanvas({
         };
       });
 
-      // LAYER A: BILLOWING ORGANIC SMOKE PLUMES (Ash-gray on light map, pearl-white smoke on satellite)
+      // LAYER A: BROAD DIRECTIONAL DISPERSION ENVELOPE (crisp cartographic plume base)
       if (showSmoke) {
         ctx.save();
         for (const item of projected) {
-          const { hotspot, centerPt, tipPt, plumePx } = item;
+          const { hotspot, centerPt, tipPt, plumePx, smokePolyPts, emberPolyPts } = item;
           if (
-            centerPt.x < -plumePx - 120 ||
-            centerPt.x > size.x + plumePx + 120 ||
-            centerPt.y < -plumePx - 120 ||
-            centerPt.y > size.y + plumePx + 120
+            plumePx < 8 ||
+            centerPt.x < -plumePx - 140 ||
+            centerPt.x > size.x + plumePx + 140 ||
+            centerPt.y < -plumePx - 140 ||
+            centerPt.y > size.y + plumePx + 140
           ) {
             continue;
           }
 
           const isSelected = hotspot.id === selectedHotspotId;
-          const intensityAlpha = Math.min(1, 0.45 + Math.log10(hotspot.frp + 2) * 0.28);
-          const puffCount = 16;
+          const strength = Math.min(1.15, 0.58 + Math.log10(hotspot.frp + 2) * 0.28);
 
-          for (let i = 0; i < puffCount; i++) {
-            const u = (i + 0.35) / puffCount;
-            // Subtle drifting motion downwind
-            const driftShift = ((t * 0.045 + i * 0.13) % 1) * 0.06;
-            const progress = Math.min(1.06, u + driftShift);
-
-            // Organic slight crosswind meander
-            const meander =
-              Math.sin(progress * 5.2 + hotspot.lat * 40 + t * 0.35) *
-              Math.min(16, plumePx * 0.09 * progress);
-
-            const px =
-              centerPt.x + (tipPt.x - centerPt.x) * progress + pxPerp * meander;
-            const py =
-              centerPt.y + (tipPt.y - centerPt.y) * progress + pyPerp * meander;
-
-            const radius = Math.max(
-              7,
-              plumePx * (0.09 + progress * 0.28) * (isSelected ? 1.08 : 1)
-            );
-            const alpha =
-              Math.sin(Math.min(1, progress) * Math.PI * 0.92 + 0.15) *
-              (1 - progress * 0.55) *
-              intensityAlpha *
-              (isSatellite ? 0.24 : 0.17);
-
-            const grad = ctx.createRadialGradient(px, py, radius * 0.08, px, py, radius);
-            if (isSatellite) {
-              grad.addColorStop(0, `rgba(236, 240, 244, ${alpha.toFixed(3)})`);
-              grad.addColorStop(0.55, `rgba(203, 213, 225, ${(alpha * 0.55).toFixed(3)})`);
-              grad.addColorStop(1, "rgba(148, 163, 184, 0)");
-            } else {
-              grad.addColorStop(0, `rgba(71, 85, 105, ${alpha.toFixed(3)})`);
-              grad.addColorStop(0.55, `rgba(100, 116, 139, ${(alpha * 0.5).toFixed(3)})`);
-              grad.addColorStop(1, "rgba(148, 163, 184, 0)");
-            }
-
-            ctx.fillStyle = grad;
+          // Outer dispersion plume
+          if (smokePolyPts.length > 3) {
             ctx.beginPath();
-            ctx.arc(px, py, radius, 0, Math.PI * 2);
+            ctx.moveTo(smokePolyPts[0]!.x, smokePolyPts[0]!.y);
+            for (let i = 1; i < smokePolyPts.length; i++) {
+              ctx.lineTo(smokePolyPts[i]!.x, smokePolyPts[i]!.y);
+            }
+            ctx.closePath();
+
+            const grad = ctx.createLinearGradient(
+              centerPt.x,
+              centerPt.y,
+              tipPt.x,
+              tipPt.y
+            );
+            if (isSatellite) {
+              grad.addColorStop(0, `rgba(220, 226, 234, ${(0.32 * strength).toFixed(3)})`);
+              grad.addColorStop(0.55, `rgba(196, 206, 218, ${(0.18 * strength).toFixed(3)})`);
+              grad.addColorStop(1, "rgba(180, 192, 205, 0)");
+            } else {
+              grad.addColorStop(0, `rgba(71, 85, 105, ${(0.31 * strength).toFixed(3)})`);
+              grad.addColorStop(0.55, `rgba(100, 116, 139, ${(0.18 * strength).toFixed(3)})`);
+              grad.addColorStop(1, "rgba(148, 163, 184, 0.02)");
+            }
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            if (!isSatellite && isSelected) {
+              ctx.strokeStyle = "rgba(71, 85, 105, 0.35)";
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+
+          // Inner dense corridor dispersion plume
+          if (emberPolyPts.length > 3) {
+            ctx.beginPath();
+            ctx.moveTo(emberPolyPts[0]!.x, emberPolyPts[0]!.y);
+            for (let i = 1; i < emberPolyPts.length; i++) {
+              ctx.lineTo(emberPolyPts[i]!.x, emberPolyPts[i]!.y);
+            }
+            ctx.closePath();
+
+            const midX = centerPt.x + (tipPt.x - centerPt.x) * 0.56;
+            const midY = centerPt.y + (tipPt.y - centerPt.y) * 0.56;
+            const innerGrad = ctx.createLinearGradient(
+              centerPt.x,
+              centerPt.y,
+              midX,
+              midY
+            );
+            if (isSatellite) {
+              innerGrad.addColorStop(0, `rgba(232, 236, 242, ${(0.28 * strength).toFixed(3)})`);
+              innerGrad.addColorStop(1, "rgba(203, 213, 225, 0)");
+            } else {
+              innerGrad.addColorStop(0, `rgba(51, 65, 85, ${(0.26 * strength).toFixed(3)})`);
+              innerGrad.addColorStop(1, "rgba(100, 116, 139, 0)");
+            }
+            ctx.fillStyle = innerGrad;
             ctx.fill();
           }
         }
         ctx.restore();
       }
 
-      // LAYER B: CHARRED BURN SCARS + GLOWING INCANDESCENT FIRE FRONTS + THERMAL EMBERS
+      // LAYER B: CHARRED BURN SCARS + GLOWING INCANDESCENT FIRE FRONTS
       for (const item of projected) {
-        const { hotspot, centerPt, perimeterPts, frontArcPts, emberPts } = item;
+        const { hotspot, centerPt, perimeterPts, frontArcPts } = item;
         if (
           centerPt.x < -160 ||
           centerPt.x > size.x + 160 ||
@@ -371,7 +390,6 @@ function FireAtmosphereCanvas({
         const isSelected = hotspot.id === selectedHotspotId;
         const flicker = 0.88 + 0.12 * Math.sin(t * 4.2 + hotspot.lon * 90);
 
-        // Compute visual pixel span of perimeter
         let minX = Infinity;
         let maxX = -Infinity;
         for (const p of perimeterPts) {
@@ -392,14 +410,14 @@ function FireAtmosphereCanvas({
 
           if (isSatellite) {
             ctx.fillStyle = isSelected
-              ? "rgba(68, 28, 18, 0.64)"
-              : "rgba(62, 26, 18, 0.52)";
-            ctx.strokeStyle = "rgba(185, 48, 30, 0.55)";
+              ? "rgba(68, 28, 18, 0.66)"
+              : "rgba(62, 26, 18, 0.54)";
+            ctx.strokeStyle = "rgba(185, 48, 30, 0.58)";
           } else {
             ctx.fillStyle = isSelected
-              ? "rgba(185, 28, 28, 0.26)"
-              : "rgba(185, 28, 28, 0.17)";
-            ctx.strokeStyle = "rgba(185, 28, 28, 0.55)";
+              ? "rgba(185, 28, 28, 0.28)"
+              : "rgba(185, 28, 28, 0.18)";
+            ctx.strokeStyle = "rgba(185, 28, 28, 0.58)";
           }
           ctx.lineWidth = isSelected ? 1.5 : 1;
           ctx.fill();
@@ -418,59 +436,39 @@ function FireAtmosphereCanvas({
               }
             };
 
-            // Pass 1: Outer crimson thermal bloom
             ctx.save();
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
-            ctx.strokeStyle = `rgba(220, 38, 38, ${(0.72 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 6.5 : 4.8;
+            ctx.strokeStyle = `rgba(220, 38, 38, ${(0.76 * flicker).toFixed(2)})`;
+            ctx.lineWidth = isSelected ? 6.8 : 5.0;
             ctx.shadowColor = "rgba(239, 68, 68, 0.95)";
-            ctx.shadowBlur = isSatellite ? 13 : 8;
+            ctx.shadowBlur = isSatellite ? 14 : 8;
             traceArc();
             ctx.stroke();
             ctx.restore();
 
-            // Pass 2: Bright vermilion-orange flame body
             ctx.save();
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
-            ctx.strokeStyle = `rgba(249, 115, 22, ${(0.94 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 3.0 : 2.3;
+            ctx.strokeStyle = `rgba(249, 115, 22, ${(0.95 * flicker).toFixed(2)})`;
+            ctx.lineWidth = isSelected ? 3.1 : 2.4;
             ctx.shadowColor = "rgba(251, 146, 60, 0.95)";
             ctx.shadowBlur = 6;
             traceArc();
             ctx.stroke();
             ctx.restore();
 
-            // Pass 3: White-gold incandescent core along hot pockets
             ctx.save();
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
-            ctx.strokeStyle = `rgba(254, 240, 138, ${(0.88 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 1.35 : 1.05;
+            ctx.strokeStyle = `rgba(254, 240, 138, ${(0.9 * flicker).toFixed(2)})`;
+            ctx.lineWidth = isSelected ? 1.4 : 1.1;
             ctx.setLineDash([4, 3, 2, 4]);
             traceArc();
             ctx.stroke();
             ctx.restore();
           }
-
-          // 3) Scattered interior glowing thermal embers (VIIRS sub-pixel points)
-          ctx.save();
-          for (let i = 0; i < emberPts.length; i++) {
-            const ep = emberPts[i]!;
-            const emberGlow = 0.7 + 0.3 * Math.sin(t * 3.1 + i * 2.1);
-            const r = hotspot.frp >= 60 ? 2.4 : 1.8;
-
-            ctx.shadowColor = "rgba(249, 115, 22, 0.95)";
-            ctx.shadowBlur = 6;
-            ctx.fillStyle = `rgba(253, 224, 71, ${emberGlow.toFixed(2)})`;
-            ctx.beginPath();
-            ctx.arc(ep.x, ep.y, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
         } else {
-          // Zoomed-out compact glowing thermal cluster (clean & legible at regional scale)
           const r = hotspot.frp >= 80 ? 7.5 : hotspot.frp >= 35 ? 5.8 : 4.2;
           ctx.save();
           const grad = ctx.createRadialGradient(
@@ -491,8 +489,194 @@ function FireAtmosphereCanvas({
           ctx.fill();
           ctx.restore();
         }
+      }
 
-        // Crisp architectural target reticle when selected (no neon ring)
+      // LAYER C: VOLUMETRIC MULTI-STRAND BILLOWING SMOKE CLOUDS + SHEAR FILAMENTS
+      // Drawn rising directly from the burning front with dual-pass shadow + sunlit crests
+      if (showSmoke) {
+        ctx.save();
+        for (const item of projected) {
+          const { hotspot, centerPt, tipPt, plumePx, frontArcPts } = item;
+          if (
+            plumePx < 6 ||
+            centerPt.x < -plumePx - 140 ||
+            centerPt.x > size.x + plumePx + 140 ||
+            centerPt.y < -plumePx - 140 ||
+            centerPt.y > size.y + plumePx + 140
+          ) {
+            continue;
+          }
+
+          const isSelected = hotspot.id === selectedHotspotId;
+          const intensityScale = Math.min(1.25, 0.55 + Math.log10(hotspot.frp + 2) * 0.34);
+          const seed = Math.abs(Math.sin(hotspot.lat * 197.3 + hotspot.lon * 83.7));
+          const mainArc = frontArcPts[0];
+
+          // Anchor 3 smoke plumes directly along the active flame edge (left flank, head, right flank)
+          const origins: Array<{ x: number; y: number; lateralBias: number; weight: number }> = [
+            { x: centerPt.x, y: centerPt.y, lateralBias: 0, weight: 1.0 },
+          ];
+
+          if (mainArc && mainArc.length >= 6) {
+            const pLeft = mainArc[Math.floor(mainArc.length * 0.25)]!;
+            const pMid = mainArc[Math.floor(mainArc.length * 0.5)]!;
+            const pRight = mainArc[Math.floor(mainArc.length * 0.75)]!;
+            origins[0] = { x: pMid.x, y: pMid.y, lateralBias: 0, weight: 1.0 };
+            origins.push(
+              { x: pLeft.x, y: pLeft.y, lateralBias: -0.22, weight: 0.78 },
+              { x: pRight.x, y: pRight.y, lateralBias: 0.22, weight: 0.78 }
+            );
+          }
+
+          const vx = tipPt.x - centerPt.x;
+          const vy = tipPt.y - centerPt.y;
+          const puffsPerStrand = hotspot.frp >= 35 ? 14 : 10;
+
+          for (let sIdx = 0; sIdx < origins.length; sIdx++) {
+            const src = origins[sIdx]!;
+
+            for (let i = 0; i < puffsPerStrand; i++) {
+              const baseU = (i + 0.15) / puffsPerStrand;
+              const drift = ((t * 0.055 + i * 0.17 + sIdx * 0.31 + seed) % 1) * 0.075;
+              const u = Math.min(1.04, baseU + drift);
+
+              // Two-octave turbulent curl across the wind axis
+              const turb1 = Math.sin(u * 7.5 + seed * 14 + sIdx * 2.4 + t * 0.5);
+              const turb2 = Math.cos(u * 13.0 + seed * 23 - t * 0.35);
+              const spreadOffset =
+                src.lateralBias * plumePx * 0.28 * Math.pow(u, 0.75) +
+                (turb1 * 0.7 + turb2 * 0.3) * Math.min(24, plumePx * 0.11 * Math.pow(u, 0.7));
+
+              const px = src.x + vx * u * (0.94 - sIdx * 0.06) + pxPerp * spreadOffset;
+              const py = src.y + vy * u * (0.94 - sIdx * 0.06) + pyPerp * spreadOffset;
+
+              const radius = Math.max(
+                6,
+                plumePx * (0.065 + Math.pow(u, 0.85) * 0.21) * (0.82 + 0.35 * Math.abs(turb1)) * (isSelected ? 1.08 : 1)
+              );
+
+              const envelope = Math.sin(Math.min(1, u) * Math.PI * 0.88 + 0.2) * (1 - u * 0.45);
+              const baseAlpha = envelope * intensityScale * src.weight;
+
+              // Pass 1: Soft dark-ash volumetric underside shadow (gives real 3D billow texture)
+              const shX = px + radius * 0.16;
+              const shY = py + radius * 0.2;
+              const shAlpha = Math.min(0.42, baseAlpha * (isSatellite ? 0.28 : 0.3));
+              const shGrad = ctx.createRadialGradient(shX, shY, radius * 0.06, shX, shY, radius * 1.05);
+              if (isSatellite) {
+                shGrad.addColorStop(0, `rgba(65, 75, 88, ${shAlpha.toFixed(3)})`);
+                shGrad.addColorStop(0.55, `rgba(92, 104, 118, ${(shAlpha * 0.45).toFixed(3)})`);
+                shGrad.addColorStop(1, "rgba(92, 104, 118, 0)");
+              } else {
+                shGrad.addColorStop(0, `rgba(51, 65, 85, ${shAlpha.toFixed(3)})`);
+                shGrad.addColorStop(0.55, `rgba(71, 85, 105, ${(shAlpha * 0.48).toFixed(3)})`);
+                shGrad.addColorStop(1, "rgba(100, 116, 139, 0)");
+              }
+              ctx.fillStyle = shGrad;
+              ctx.beginPath();
+              ctx.arc(shX, shY, radius * 1.05, 0, Math.PI * 2);
+              ctx.fill();
+
+              // Pass 2: Bright wispy sunlit smoke crest (pearl-white on Satellite, layered slate-mist on Map)
+              const hiX = px - radius * 0.12;
+              const hiY = py - radius * 0.14;
+              const hiAlpha = Math.min(0.55, baseAlpha * (isSatellite ? 0.44 : 0.24));
+              const hiGrad = ctx.createRadialGradient(hiX, hiY, radius * 0.05, hiX, hiY, radius * 0.92);
+              if (isSatellite) {
+                hiGrad.addColorStop(0, `rgba(246, 248, 250, ${hiAlpha.toFixed(3)})`);
+                hiGrad.addColorStop(0.48, `rgba(218, 226, 235, ${(hiAlpha * 0.58).toFixed(3)})`);
+                hiGrad.addColorStop(1, "rgba(186, 198, 212, 0)");
+              } else {
+                hiGrad.addColorStop(0, `rgba(118, 130, 146, ${hiAlpha.toFixed(3)})`);
+                hiGrad.addColorStop(0.55, `rgba(148, 163, 184, ${(hiAlpha * 0.45).toFixed(3)})`);
+                hiGrad.addColorStop(1, "rgba(148, 163, 184, 0)");
+              }
+              ctx.fillStyle = hiGrad;
+              ctx.beginPath();
+              ctx.arc(hiX, hiY, radius * 0.92, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Pass 3: Delicate wind-sheared smoke wisp filament along each strand
+            if (plumePx >= 36) {
+              ctx.save();
+              ctx.beginPath();
+              const steps = 10;
+              for (let k = 0; k <= steps; k++) {
+                const u = k / steps;
+                const wispCurve =
+                  src.lateralBias * plumePx * 0.24 * Math.pow(u, 0.8) +
+                  Math.sin(u * 6.5 + seed * 12 + sIdx * 2.1 + t * 0.45) *
+                    Math.min(14, plumePx * 0.07 * u);
+                const wx = src.x + vx * u * 0.95 + pxPerp * wispCurve;
+                const wy = src.y + vy * u * 0.95 + pyPerp * wispCurve;
+                if (k === 0) ctx.moveTo(wx, wy);
+                else ctx.lineTo(wx, wy);
+              }
+              const wispGrad = ctx.createLinearGradient(
+                src.x,
+                src.y,
+                src.x + vx * 0.95,
+                src.y + vy * 0.95
+              );
+              if (isSatellite) {
+                wispGrad.addColorStop(0, "rgba(255, 255, 255, 0.34)");
+                wispGrad.addColorStop(0.5, "rgba(226, 232, 240, 0.20)");
+                wispGrad.addColorStop(1, "rgba(226, 232, 240, 0)");
+              } else {
+                wispGrad.addColorStop(0, "rgba(51, 65, 85, 0.22)");
+                wispGrad.addColorStop(0.5, "rgba(71, 85, 105, 0.14)");
+                wispGrad.addColorStop(1, "rgba(100, 116, 139, 0)");
+              }
+              ctx.strokeStyle = wispGrad;
+              ctx.lineWidth = Math.max(1.5, Math.min(5, plumePx * 0.025));
+              ctx.lineCap = "round";
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // LAYER D: GLOWING INTERIOR EMBERS & SELECTION RETICLE (peeking brightly through smoke base)
+      for (const item of projected) {
+        const { hotspot, centerPt, perimeterPts, emberPts } = item;
+        if (
+          centerPt.x < -160 ||
+          centerPt.x > size.x + 160 ||
+          centerPt.y < -160 ||
+          centerPt.y > size.y + 160
+        ) {
+          continue;
+        }
+
+        const isSelected = hotspot.id === selectedHotspotId;
+        let minX = Infinity;
+        let maxX = -Infinity;
+        for (const p of perimeterPts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+        }
+        const pixelSpan = maxX - minX;
+
+        if (pixelSpan >= 6) {
+          ctx.save();
+          for (let i = 0; i < emberPts.length; i++) {
+            const ep = emberPts[i]!;
+            const emberGlow = 0.72 + 0.28 * Math.sin(t * 3.1 + i * 2.1);
+            const r = hotspot.frp >= 60 ? 2.5 : 1.9;
+
+            ctx.shadowColor = "rgba(249, 115, 22, 0.95)";
+            ctx.shadowBlur = 7;
+            ctx.fillStyle = `rgba(253, 224, 71, ${emberGlow.toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(ep.x, ep.y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
         if (isSelected) {
           const box = Math.max(16, Math.min(34, pixelSpan * 0.62));
           const corner = 6;
@@ -505,19 +689,15 @@ function FireAtmosphereCanvas({
           const y1 = centerPt.y + box;
 
           ctx.beginPath();
-          // Top-left
           ctx.moveTo(x0, y0 + corner);
           ctx.lineTo(x0, y0);
           ctx.lineTo(x0 + corner, y0);
-          // Top-right
           ctx.moveTo(x1 - corner, y0);
           ctx.lineTo(x1, y0);
           ctx.lineTo(x1, y0 + corner);
-          // Bottom-right
           ctx.moveTo(x1, y1 - corner);
           ctx.lineTo(x1, y1);
           ctx.lineTo(x1 - corner, y1);
-          // Bottom-left
           ctx.moveTo(x0 + corner, y1);
           ctx.lineTo(x0, y1);
           ctx.lineTo(x0, y1 - corner);

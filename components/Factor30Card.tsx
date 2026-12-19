@@ -46,7 +46,7 @@ export function Factor30Card({
 }: Factor30CardProps) {
   return (
     <section className="border-b border-[#E4E3DD] px-4 py-3.5">
-      <div className="font-mono text-[10px] font-medium tracking-[0.09em] text-[#6B6B68] uppercase">
+      <div className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
         Factor Meteorológico 30-30-30
       </div>
 
@@ -57,9 +57,9 @@ export function Factor30Card({
         </div>
       ) : weather ? (
         <>
-          {/* Single crisp boxed telemetry strip (Image 2 signature layout) */}
+          {/* Single crisp boxed telemetry strip (Image 2 exact typography) */}
           <div className="mt-2.5 flex items-center justify-between rounded-md border border-[#D6D5CE] bg-[#FAFAF7] px-3 py-2">
-            <div className="flex items-baseline gap-2 font-mono text-[13.5px] font-semibold tracking-tight text-[#18181B] tabular-nums">
+            <div className="flex items-baseline gap-2 font-display text-[15px] font-semibold tracking-[-0.015em] text-[#18181B] tabular-nums">
               <span className={weather.factor30.tempExceeded ? "text-[#C93B2B]" : ""}>
                 {formatNumberCL(weather.temperature, 0)}°C
               </span>
@@ -74,7 +74,7 @@ export function Factor30Card({
               </span>
             </div>
 
-            {/* Subtle rotated arrow showing downwind advance vector */}
+            {/* Rotated arrow showing downwind advance vector */}
             <span
               title={`Propagación hacia ${weather.downwindDirection}° ${bearingToShortCardinal(
                 weather.downwindDirection
@@ -105,7 +105,7 @@ export function Factor30Card({
               const st = getRiskStyle(weather.factor30.riskLevel);
               return (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-xs px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.04em] uppercase ${st.badge}`}
+                  className={`font-display inline-flex items-center gap-1 rounded-xs px-2 py-0.5 text-[10.5px] font-semibold tracking-[0.04em] uppercase ${st.badge}`}
                 >
                   {st.showIcon && <AlertTriangle className="h-3 w-3" />}
                   {weather.factor30.riskLevel}
@@ -113,25 +113,25 @@ export function Factor30Card({
               );
             })()}
 
-            <span className="font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+            <span className="text-[11px] text-[#6B6B68] tabular-nums">
               <span className={weather.factor30.tempExceeded ? "font-semibold text-[#C93B2B]" : ""}>
-                T≥30°
+                Temp ≥ 30°C
               </span>{" "}
               |{" "}
               <span
                 className={weather.factor30.humidityExceeded ? "font-semibold text-[#C93B2B]" : ""}
               >
-                HR≤30%
+                HR ≤ 30%
               </span>{" "}
               |{" "}
               <span className={weather.factor30.windExceeded ? "font-semibold text-[#C93B2B]" : ""}>
-                V≥30
+                Viento ≥ 30 km/h
               </span>
             </span>
           </div>
         </>
       ) : (
-        <p className="mt-2 font-mono text-xs text-[#6B6B68]">
+        <p className="mt-2 text-xs text-[#6B6B68]">
           Sin lectura meteorológica disponible.
         </p>
       )}

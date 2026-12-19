@@ -1,19 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { Archivo, Inter } from "next/font/google";
 import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
+const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-sans-ui",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const archivo = Archivo({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["500", "600", "700"],
   display: "swap",
-  variable: "--font-mono-tech",
+  variable: "--font-display-ui",
 });
 
 export const metadata: Metadata = {
@@ -34,10 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="es-CL"
-      className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}
-    >
+    <html lang="es-CL" className={`${inter.variable} ${archivo.variable}`}>
       <body className="font-sans antialiased bg-[#FAFAF7] text-[#18181B] selection:bg-[#C93B2B]/15 selection:text-[#18181B]">
         {children}
       </body>

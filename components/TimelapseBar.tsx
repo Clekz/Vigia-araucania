@@ -47,10 +47,10 @@ export function TimelapseBar({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-semibold tracking-[0.08em] text-[#52525B] uppercase">
+          <span className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#52525B] uppercase">
             Time-Lapse · Últimas 48h
           </span>
-          <span className="font-mono text-[10.5px] font-semibold text-[#18181B] tabular-nums">
+          <span className="text-[11px] font-semibold text-[#18181B] tabular-nums">
             {getTimelapseShortLabel(step)} · {activeCount}{" "}
             {activeCount === 1 ? "foco" : "focos"}
           </span>
