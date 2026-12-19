@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
+  Building2,
   CheckCircle2,
   Flame,
   MapPin,
@@ -11,11 +13,14 @@ import {
 } from "lucide-react";
 import { DEFAULT_COMMUNE, getCommuneById } from "@/lib/communes";
 import {
+  aggregateCityImpacts,
   bearingToCardinal,
   calculateBearingDeg,
   calculateDistanceKm,
+  computeDetailedSpreadModel,
   describeIntensity,
   findNearestCommune,
+  formatEtaEs,
   formatNumberCL,
   formatRelativeTimeEs,
 } from "@/lib/geo";
@@ -118,7 +123,6 @@ export function VigiaApp() {
         setLiveFetchedAt(data.fetchedAt);
         setIsFromCache(false);
       } else {
-        // Check if we have a cached report to preserve offline resilience
         const cached = loadCachedReport();
         if (cached && cached.hotspots.length > 0) {
           setLiveHotspots(cached.hotspots);
@@ -240,6 +244,21 @@ export function VigiaApp() {
     return simReferenceMs;
   }, [isSimulation, simReferenceMs, liveFetchedAt]);
 
+  // 12-block 4-hour activity counts for Time-Lapse sparkline
+  const timelapseBlockCounts = useMemo(() => {
+    const counts = new Array<number>(12).fill(0);
+    if (timelineAnchorMs === 0) return counts;
+    for (const h of filteredHotspots) {
+      const ts = new Date(h.timestamp).getTime();
+      const hoursAgo = (timelineAnchorMs - ts) / (3600 * 1000);
+      if (hoursAgo >= 0 && hoursAgo <= 48) {
+        const idx = Math.min(11, Math.max(0, Math.floor((48 - hoursAgo) / 4)));
+        counts[idx] = (counts[idx] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [filteredHotspots, timelineAnchorMs]);
+
   // Apply 48h Time-Lapse 4-hour block filter
   const visibleHotspots = useMemo(() => {
     if (timelapseStep >= TIMELAPSE_ALL_STEP) {
@@ -255,6 +274,16 @@ export function VigiaApp() {
       return ts >= windowStartMs && ts <= windowEndMs;
     });
   }, [filteredHotspots, timelapseStep, timelineAnchorMs]);
+
+  // Spatial City Impact Aggregation across all visible hotspots
+  const impactedCities = useMemo(() => {
+    if (visibleHotspots.length === 0) return [];
+    const models = visibleHotspots.map((hotspot) => ({
+      hotspot,
+      model: computeDetailedSpreadModel(hotspot, activeWeather),
+    }));
+    return aggregateCityImpacts(models);
+  }, [visibleHotspots, activeWeather]);
 
   // Time-Lapse playback timer
   useEffect(() => {
@@ -397,6 +426,8 @@ export function VigiaApp() {
         showFilters={showFilters}
         onToggleFilters={() => setShowFilters((v) => !v)}
         activeFilterCount={activeFilterCount}
+        riskLevel={activeWeather?.factor30.riskLevel}
+        impactedCityCount={impactedCities.length}
       />
 
       {/* LOW SIGNAL MODE (Unmounts Map completely — zero tile downloads) */}
@@ -417,6 +448,7 @@ export function VigiaApp() {
           )}
           <LowSignalView
             hotspots={visibleHotspots}
+            impactedCities={impactedCities}
             location={location}
             onSelectCommune={handleSelectCommune}
             onRequestGps={handleRequestGps}
@@ -435,7 +467,7 @@ export function VigiaApp() {
         /* STANDARD MAP MODE (Desktop Split + Mobile Map-First with Bottom Sheet) */
         <div className="relative flex flex-1 overflow-hidden">
           {/* Desktop Left Rail */}
-          <aside className="hidden w-[370px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-slate-200/90 bg-slate-50/90 p-3.5 lg:flex xl:w-[395px]">
+          <aside className="hidden w-[375px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-slate-200/90 bg-slate-100/70 p-3.5 lg:flex xl:w-[400px]">
             <Factor30Card
               location={location}
               onSelectCommune={handleSelectCommune}
@@ -458,13 +490,81 @@ export function VigiaApp() {
               />
             )}
 
+            {/* City & Locality Trajectory Alert Panel */}
+            {impactedCities.length > 0 && (
+              <section className="rounded-2xl border border-red-200/80 bg-gradient-to-br from-white via-white to-orange-50/60 p-3.5 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-800 uppercase">
+                    <Building2 className="h-3.5 w-3.5 text-red-600" />
+                    Localidades en trayectoria
+                  </h2>
+                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-800 tabular-nums">
+                    {impactedCities.length}
+                  </span>
+                </div>
+                <ul className="mt-2.5 space-y-1.5">
+                  {impactedCities.slice(0, 5).map((impact) => {
+                    const isDirect = impact.exposure === "direct";
+                    const isSmoke = impact.exposure === "smoke";
+                    return (
+                      <li key={impact.locality.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedHotspotId(impact.sourceHotspotId)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-all ${
+                            isDirect
+                              ? "border-red-200 bg-red-50/75 hover:border-red-300 hover:bg-red-50"
+                              : isSmoke
+                              ? "border-orange-200 bg-orange-50/60 hover:border-orange-300 hover:bg-orange-50"
+                              : "border-slate-200 bg-slate-50/70 hover:bg-slate-100/70"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                              {isDirect && (
+                                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                              )}
+                              <span className="truncate">{impact.locality.name}</span>
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-600 tabular-nums">
+                              Foco a {formatNumberCL(impact.distanceKm, 1)} km ·{" "}
+                              {isDirect
+                                ? "Riesgo pavesas / frente"
+                                : isSmoke
+                                ? "Columna de humo"
+                                : "Cercanía preventiva"}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                              isDirect
+                                ? "bg-red-600 text-white"
+                                : isSmoke
+                                ? "bg-orange-600 text-white"
+                                : "bg-slate-200 text-slate-700"
+                            }`}
+                          >
+                            {isDirect
+                              ? formatEtaEs(impact.frontEtaMinutes)
+                              : isSmoke
+                              ? formatEtaEs(impact.smokeEtaMinutes)
+                              : "Alerta"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
             {/* Nearest Active Hotspots List */}
-            <section className="flex-1 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+            <section className="flex-1 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                <h2 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
                   Focos más cercanos
                 </h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums">
                   {visibleHotspots.length} activos
                 </span>
               </div>
@@ -485,9 +585,9 @@ export function VigiaApp() {
                         <button
                           type="button"
                           onClick={() => setSelectedHotspotId(hotspot.id)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all ${
                             isSelected
-                              ? "border-orange-400 bg-orange-50/70"
+                              ? "border-orange-400 bg-orange-50/80 shadow-2xs"
                               : "border-slate-100 bg-slate-50/50 hover:border-slate-200 hover:bg-slate-50"
                           }`}
                         >
@@ -539,7 +639,7 @@ export function VigiaApp() {
           </aside>
 
           {/* Main Interactive Map Canvas */}
-          <main className="relative h-[calc(100dvh-3.5rem)] flex-1">
+          <main className="relative h-[calc(100dvh-3.65rem)] flex-1">
             <DynamicMap
               hotspots={visibleHotspots}
               selectedHotspotId={selectedHotspotId}
@@ -552,18 +652,18 @@ export function VigiaApp() {
             {/* Floating Top Banners (Zero Live Hotspots / Missing Key / Cache / Simulation) */}
             <div className="pointer-events-none absolute top-3 right-3 left-14 z-[420] flex flex-col gap-2 sm:left-14 lg:right-auto lg:max-w-lg">
               {isSimulation && (
-                <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border border-amber-300/90 bg-amber-50/95 px-3 py-2 text-xs text-amber-950 shadow-sm backdrop-blur-md">
+                <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-amber-300/90 bg-amber-50/95 px-3.5 py-2 text-xs text-amber-950 shadow-md backdrop-blur-md">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 shrink-0 text-amber-600" />
                     <span>
-                      <strong>Modo Simulación:</strong> Día crítico de verano en Malleco y
-                      Cautín (24 focos / 48 h).
+                      <strong>Simulación crítica:</strong> 24 focos en Malleco y Cautín con
+                      proyección urbana y Regla 30-30-30.
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleToggleSimulation(false)}
-                    className="shrink-0 rounded-lg bg-amber-900/10 px-2 py-1 text-[11px] font-semibold text-amber-950 hover:bg-amber-900/20"
+                    className="shrink-0 rounded-lg bg-amber-900/10 px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-900/20"
                   >
                     Ver En Vivo
                   </button>
@@ -571,7 +671,7 @@ export function VigiaApp() {
               )}
 
               {showZeroLiveBanner && (
-                <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/95 bg-white/95 px-3.5 py-2.5 text-xs text-slate-700 shadow-md backdrop-blur-md">
+                <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/95 bg-white/95 px-3.5 py-2.5 text-xs text-slate-700 shadow-lg backdrop-blur-md">
                   <div className="flex items-start gap-2">
                     {liveHotspotsStatus === "ok" ? (
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
@@ -579,7 +679,7 @@ export function VigiaApp() {
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                     )}
                     <div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-bold text-slate-900">
                         {liveHotspotsStatus === "ok"
                           ? "Sin focos activos detectados en las últimas 48 horas"
                           : liveHotspotsStatus === "missing_key"
@@ -588,7 +688,7 @@ export function VigiaApp() {
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         {liveHotspotsStatus === "ok"
-                          ? "El satélite VIIRS no registra anomalías térmicas en La Araucanía. Prueba el simulador para ver cómo responde el radar en un episodio crítico."
+                          ? "El satélite VIIRS no registra anomalías térmicas en La Araucanía. Prueba el simulador para ver las plumas de propagación y alertas urbanas."
                           : liveStatusMessage}
                       </p>
                     </div>
@@ -597,7 +697,7 @@ export function VigiaApp() {
                   <button
                     type="button"
                     onClick={() => handleToggleSimulation(true)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-slate-800"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-slate-900 to-slate-800 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition-transform hover:scale-[1.02]"
                   >
                     <Sparkles className="h-3 w-3 text-amber-400" />
                     Probar Modo Simulación
@@ -632,7 +732,7 @@ export function VigiaApp() {
 
             {/* Floating Hotspot Detail Inspector */}
             {selectedHotspot && (
-              <div className="absolute right-3 bottom-[168px] left-3 z-[440] mx-auto max-w-md sm:right-4 sm:left-auto sm:w-[360px] lg:top-14 lg:bottom-auto">
+              <div className="absolute right-3 bottom-[196px] left-3 z-[440] mx-auto max-w-md sm:right-4 sm:left-auto sm:w-[385px] lg:top-16 lg:bottom-auto">
                 <HotspotDetailPanel
                   hotspot={selectedHotspot}
                   location={location}
@@ -642,8 +742,8 @@ export function VigiaApp() {
               </div>
             )}
 
-            {/* Compact 48h Time-Lapse Bar */}
-            <div className="pointer-events-none absolute right-3 bottom-[84px] left-3 z-[410] mx-auto max-w-2xl lg:bottom-5">
+            {/* Compact 48h Time-Lapse Bar with Sparkline */}
+            <div className="pointer-events-none absolute right-3 bottom-[84px] left-3 z-[410] mx-auto max-w-xl lg:bottom-5">
               <div className="pointer-events-auto">
                 <TimelapseBar
                   step={timelapseStep}
@@ -655,6 +755,7 @@ export function VigiaApp() {
                   onTogglePlay={handleTogglePlay}
                   activeCount={visibleHotspots.length}
                   totalCount={filteredHotspots.length}
+                  blockCounts={timelapseBlockCounts}
                 />
               </div>
             </div>

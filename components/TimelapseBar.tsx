@@ -11,6 +11,7 @@ interface TimelapseBarProps {
   onTogglePlay: () => void;
   activeCount: number;
   totalCount: number;
+  blockCounts: number[]; // 12 counts corresponding to steps 0..11
 }
 
 export function getTimelapseWindowLabel(step: number): string {
@@ -32,19 +33,21 @@ export function TimelapseBar({
   onTogglePlay,
   activeCount,
   totalCount,
+  blockCounts,
 }: TimelapseBarProps) {
   const isAll = step >= TIMELAPSE_ALL_STEP;
+  const maxBlock = Math.max(1, ...blockCounts);
 
   return (
-    <div className="rounded-2xl border border-slate-200/95 bg-white/95 px-3 py-2.5 shadow-md backdrop-blur-md sm:px-4">
+    <div className="rounded-2xl border border-slate-200/95 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-md sm:px-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Play/Pause + Label */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? "Pausar time-lapse" : "Reproducir time-lapse"}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-sm transition-transform hover:scale-105"
           >
             {isPlaying ? (
               <Pause className="h-3.5 w-3.5" />
@@ -54,15 +57,15 @@ export function TimelapseBar({
           </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
               <Clock className="h-3.5 w-3.5 text-orange-600" />
-              <span>Time-Lapse 48h</span>
+              <span>Evolución 48 h</span>
               <span className="hidden text-slate-300 sm:inline">·</span>
-              <span className="hidden text-orange-700 sm:inline">
+              <span className="hidden font-semibold text-orange-700 sm:inline">
                 {getTimelapseWindowLabel(step)}
               </span>
             </div>
-            <div className="text-[11px] font-medium text-orange-700 sm:hidden">
+            <div className="text-[11px] font-semibold text-orange-700 sm:hidden">
               {getTimelapseWindowLabel(step)}
             </div>
           </div>
@@ -70,10 +73,10 @@ export function TimelapseBar({
 
         {/* Active Count + Quick Reset to 48h */}
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-800 tabular-nums">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-900 tabular-nums">
             <span
               className={`h-2 w-2 rounded-full ${
-                activeCount > 0 ? "bg-orange-600" : "bg-slate-300"
+                activeCount > 0 ? "animate-pulse bg-orange-600" : "bg-slate-300"
               }`}
             />
             {activeCount} {activeCount === 1 ? "foco" : "focos"}
@@ -86,7 +89,7 @@ export function TimelapseBar({
             <button
               type="button"
               onClick={() => onChangeStep(TIMELAPSE_ALL_STEP)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
             >
               <RotateCcw className="h-3 w-3" />
               <span className="hidden sm:inline">Ver 48h</span>
@@ -95,8 +98,39 @@ export function TimelapseBar({
         </div>
       </div>
 
+      {/* 12-block Interactive Activity Sparkline */}
+      <div className="mt-2 flex h-7 items-end gap-1 px-0.5" aria-label="Actividad por bloques de 4 horas">
+        {blockCounts.map((count, idx) => {
+          const heightPct = count > 0 ? Math.max(22, Math.round((count / maxBlock) * 100)) : 12;
+          const isCurrent = step === idx;
+          const isIncluded = isAll || isCurrent;
+          return (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => onChangeStep(idx)}
+              title={`${getTimelapseWindowLabel(idx)}: ${count} ${count === 1 ? "foco" : "focos"}`}
+              className="group flex h-full flex-1 items-end rounded-xs focus:outline-none"
+            >
+              <span
+                className={`block w-full rounded-t-sm transition-all ${
+                  isCurrent
+                    ? "bg-gradient-to-t from-red-600 to-orange-500 shadow-xs"
+                    : isIncluded && count > 0
+                    ? "bg-orange-400/75 group-hover:bg-orange-500"
+                    : count > 0
+                    ? "bg-slate-300/80 group-hover:bg-orange-300"
+                    : "bg-slate-200/70 group-hover:bg-slate-300"
+                }`}
+                style={{ height: `${heightPct}%` }}
+              />
+            </button>
+          );
+        })}
+      </div>
+
       {/* Slider */}
-      <div className="mt-2">
+      <div className="mt-1">
         <input
           type="range"
           min={0}
@@ -113,7 +147,7 @@ export function TimelapseBar({
           <span>-24 h</span>
           <span>-12 h</span>
           <span>-4 h</span>
-          <span className={isAll ? "font-semibold text-orange-700" : ""}>Todas</span>
+          <span className={isAll ? "font-bold text-orange-700" : ""}>Todas</span>
         </div>
       </div>
     </div>

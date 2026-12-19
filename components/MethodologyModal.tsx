@@ -98,18 +98,25 @@ export function MethodologyModal({ open, onClose }: MethodologyModalProps) {
             </p>
           </div>
 
-          {/* Smoke Cone */}
+          {/* Smoke Cone & Urban Impact */}
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
             <div className="flex items-center gap-2 font-semibold text-slate-900">
               <Wind className="h-4 w-4 text-sky-600" />
-              3. Cono Vectorial de Humo y Propagación
+              3. Modelo de Propagación en 3 Capas e Impacto en Localidades
             </div>
             <p className="mt-1.5">
               En meteorología, la dirección del viento indica desde dónde <em>viene</em>.
-              Vigía Araucanía proyecta cada cono en dirección <strong>sotavento</strong> (
-              <code>(dirección + 180) % 360</code>), con una apertura de 35° y un alcance
-              acotado entre 2 km y 14 km proporcional a la velocidad del viento y al FRP. Es
-              una referencia orientativa y no reemplaza modelos topográficos de combustible.
+              Vigía Araucanía proyecta cada foco a <strong>sotavento</strong> (
+              <code>(dirección + 180) % 360</code>) usando tres envolventes aerodinámicas:
+              <strong> frente activo elíptico</strong> (cabeza, flancos y cola según relación
+              largo-ancho por viento), <strong>corredor de pavesas y humo denso</strong>, y{" "}
+              <strong>pluma extendida de humo</strong> (2 km a 14 km).
+            </p>
+            <p className="mt-1.5">
+              Cada pluma se cruza geométricamente contra el perímetro urbano de{" "}
+              <strong>26 ciudades y localidades</strong> de Malleco y Cautín para alertar
+              exposición directa o por humo con tiempo estimado de llegada (ETA). Es una
+              estimación orientativa y no reemplaza simuladores topográficos de combustible.
             </p>
           </div>
 

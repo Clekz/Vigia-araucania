@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Building2,
   Clock,
   Flame,
   PhoneCall,
@@ -18,14 +19,16 @@ import {
   describeIntensity,
   findNearestCommune,
   formatChileTime,
+  formatEtaEs,
   formatNumberCL,
   formatRelativeTimeEs,
 } from "@/lib/geo";
-import type { Hotspot, ReferenceLocation, WeatherData } from "@/lib/types";
+import type { CityImpact, Hotspot, ReferenceLocation, WeatherData } from "@/lib/types";
 import { Factor30Card } from "./Factor30Card";
 
 interface LowSignalViewProps {
   hotspots: Hotspot[];
+  impactedCities: CityImpact[];
   location: ReferenceLocation;
   onSelectCommune: (communeId: string) => void;
   onRequestGps: () => void;
@@ -42,6 +45,7 @@ interface LowSignalViewProps {
 
 export function LowSignalView({
   hotspots,
+  impactedCities,
   location,
   onSelectCommune,
   onRequestGps,
@@ -129,6 +133,41 @@ export function LowSignalView({
           weatherLoading={weatherLoading}
         />
       </div>
+
+      {/* High-Contrast City Impact Alerts */}
+      {impactedCities.length > 0 && (
+        <section className="mt-4 rounded-2xl border-2 border-red-700 bg-red-50 p-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-red-950">
+            <Building2 className="h-4 w-4 text-red-700" />
+            Localidades bajo trayectoria de humo o pavesas ({impactedCities.length})
+          </div>
+          <ul className="mt-2.5 space-y-1.5 text-xs text-red-950">
+            {impactedCities.map((impact) => (
+              <li
+                key={impact.locality.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-white px-3 py-2"
+              >
+                <span className="font-bold">
+                  {impact.locality.name} ({impact.locality.province}) —{" "}
+                  {impact.exposure === "direct"
+                    ? "Riesgo directo de pavesas / frente"
+                    : impact.exposure === "smoke"
+                    ? "Columna de humo probable"
+                    : "Cercanía preventiva"}
+                </span>
+                <span className="font-semibold text-red-800 tabular-nums">
+                  Foco a {formatNumberCL(impact.distanceKm, 1)} km ·{" "}
+                  {impact.exposure === "direct"
+                    ? `ETA ${formatEtaEs(impact.frontEtaMinutes)}`
+                    : impact.exposure === "smoke"
+                    ? `Humo ${formatEtaEs(impact.smokeEtaMinutes)}`
+                    : "Monitoreo"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Sorted Hotspots List */}
       <section className="mt-5">

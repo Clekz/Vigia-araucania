@@ -53,6 +53,9 @@ export interface Commune {
   province: "Cautín" | "Malleco";
   lat: number;
   lon: number;
+  urbanRadiusKm: number;
+  isPrimaryCommune: boolean;
+  populationLabel?: string;
 }
 
 export interface ReferenceLocation {
@@ -75,4 +78,34 @@ export interface CachedReport {
   weather: WeatherData | null;
   savedAt: string;
   locationId: string;
+}
+
+export type CityExposureLevel = "direct" | "smoke" | "nearby";
+
+export interface CityImpact {
+  locality: Commune;
+  exposure: CityExposureLevel;
+  distanceKm: number;
+  bearingFromHotspot: string;
+  smokeEtaMinutes: number | null;
+  frontEtaMinutes: number | null;
+  sourceHotspotId: string;
+  sourceFrp: number;
+}
+
+export interface DetailedSpreadModel {
+  downwindDeg: number;
+  fireFrontPolygon: [number, number][]; // Inner elliptical fire head & flanks
+  emberZonePolygon: [number, number][]; // Mid spotting / dense smoke corridor
+  smokePlumePolygon: [number, number][]; // Outer Gaussian-shaped smoke dispersion plume (2-14 km)
+  centerline: [number, number][]; // Geodesic downwind trajectory axis
+  fireHeadKm: number;
+  emberReachKm: number;
+  smokeReachKm: number;
+  estimatedSpreadKmh: number; // Head rate of spread (km/h)
+  estimatedSpreadMMin: number; // Head rate of spread (m/min)
+  smokeSpeedKmh: number;
+  fuelDrynessLabel: "Húmedo" | "Normal" | "Seco" | "Muy seco (Crítico)";
+  lengthToBreadthRatio: number;
+  impactedCities: CityImpact[];
 }
