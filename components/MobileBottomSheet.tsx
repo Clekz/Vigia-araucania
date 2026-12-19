@@ -138,15 +138,12 @@ export function MobileBottomSheet({
               </div>
             )}
 
-            <div className="mt-0.5 truncate font-mono text-[11px] text-[#6B6B68] tabular-nums">
+            <div className="mt-0.5 truncate text-[11.5px] text-[#6B6B68] tabular-nums">
               {highlightHotspot && highlightNearest
-                ? `${highlightNearest.commune.name} · ${formatNumberCL(
-                    highlightHotspot.frp,
-                    0
-                  )} MW · ${formatRelativeTimeEs(highlightHotspot.timestamp)} · ${
-                    highlightHotspot.satellite
-                  }`
-                : "Sin focos activos en las últimas 48h · VIIRS"}
+                ? `${highlightNearest.commune.name} · Intensidad ${
+                    describeIntensity(highlightHotspot.frp, highlightHotspot.confidence).label
+                  } · ${formatRelativeTimeEs(highlightHotspot.timestamp)}`
+                : "Sin focos activos en las últimas 48 horas"}
             </div>
           </button>
 
@@ -266,8 +263,8 @@ export function MobileBottomSheet({
                                 {formatRelativeTimeEs(hotspot.timestamp)}
                               </div>
                             </div>
-                            <span className="shrink-0 font-mono text-xs font-semibold text-[#18181B] tabular-nums">
-                              {formatNumberCL(hotspot.frp, 0)} MW
+                            <span className={`shrink-0 text-xs font-semibold ${intensity.textColor}`}>
+                              {intensity.label}
                             </span>
                           </button>
                         </li>

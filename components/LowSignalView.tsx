@@ -54,7 +54,6 @@ export function LowSignalView({
   const [copiedNotice, setCopiedNotice] = useState(false);
 
   const downwindDeg = weather?.downwindDirection ?? 135;
-  const smokeShort = bearingToShortCardinal(downwindDeg);
   const smokeFull = bearingToCardinal(downwindDeg);
 
   const sortedHotspots = hotspots
@@ -259,9 +258,8 @@ export function LowSignalView({
                           A {formatNumberCL(distanceKm, 1)} km {cardinalShort} —{" "}
                           {nearest.commune.name}
                         </p>
-                        <p className="mt-0.5 font-mono text-[11.5px] text-[#52525B] tabular-nums">
-                          Intensidad {intensity.label} ({formatNumberCL(hotspot.frp, 0)} MW) ·
-                          Humo hacia {smokeFull} ({smokeShort}) ·{" "}
+                        <p className="mt-0.5 text-[12px] text-[#52525B] tabular-nums">
+                          Intensidad {intensity.label} — Humo hacia el {smokeFull} ·{" "}
                           {formatRelativeTimeEs(hotspot.timestamp)}
                         </p>
                         {hotspot.zoneHint && (

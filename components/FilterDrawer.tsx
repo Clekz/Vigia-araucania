@@ -16,8 +16,8 @@ interface FilterDrawerProps {
 }
 
 /**
- * Compact flat inline "FILTROS Y CAPAS" + Cartographic Legend matching Image 1 & Image 2.
- * Zero floating drawer chrome — sits cleanly at the bottom of the left rail.
+ * Plain-language everyday filters visible by default;
+ * technical satellite parameters (FRP MW, confidence levels, false-positive threshold) tucked cleanly inside "Avanzado".
  */
 export function FilterDrawer({
   filters,
@@ -30,6 +30,8 @@ export function FilterDrawer({
   onToggleUrbanZones,
 }: FilterDrawerProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const onlyIntense = filters.minFrp >= 25;
 
   const toggleConfidence = (level: ConfidenceLevel) => {
     onChange({
@@ -45,7 +47,7 @@ export function FilterDrawer({
     <div className="border-t border-[#E4E3DD] bg-[#FAFAF7] px-4 py-3">
       <div className="flex items-center justify-between">
         <span className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
-          Filtros y Capas
+          Filtros y Mapa
         </span>
         <button
           type="button"
@@ -61,7 +63,7 @@ export function FilterDrawer({
         </button>
       </div>
 
-      {/* 4 Crisp Inline Check Toggles (exact Image 2 layout) */}
+      {/* 4 Everyday Plain-Spanish Controls */}
       <div className="mt-2 grid grid-cols-2 gap-1.5">
         <button
           type="button"
@@ -81,28 +83,28 @@ export function FilterDrawer({
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
             {filters.hideFalsePositives && <Check className="h-2.5 w-2.5" />}
           </span>
-          <span className="truncate">Sin falsos pos.</span>
+          <span className="truncate">Solo confirmados</span>
         </button>
 
         <button
           type="button"
-          aria-pressed={filters.minFrp >= 15}
+          aria-pressed={onlyIntense}
           onClick={() =>
             onChange({
               ...filters,
-              minFrp: filters.minFrp >= 15 ? 0 : 15,
+              minFrp: onlyIntense ? 0 : 25,
             })
           }
           className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-left text-[11px] font-medium transition-colors ${
-            filters.minFrp >= 15
+            onlyIntense
               ? "border-[#18181B] bg-white text-[#18181B]"
               : "border-[#D6D5CE] bg-[#FAFAF7] text-[#6B6B68] hover:text-[#18181B]"
           }`}
         >
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
-            {filters.minFrp >= 15 && <Check className="h-2.5 w-2.5" />}
+            {onlyIntense && <Check className="h-2.5 w-2.5" />}
           </span>
-          <span className="truncate font-mono text-[10.5px]">FRP ≥ 15 MW</span>
+          <span className="truncate">Solo intensos</span>
         </button>
 
         <button
@@ -118,7 +120,7 @@ export function FilterDrawer({
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
             {showSmoke && <Check className="h-2.5 w-2.5" />}
           </span>
-          <span className="truncate">Pluma de humo</span>
+          <span className="truncate">Mostrar humo</span>
         </button>
 
         <button
@@ -134,17 +136,17 @@ export function FilterDrawer({
           <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border border-current">
             {showWindFlow && <Check className="h-2.5 w-2.5" />}
           </span>
-          <span className="truncate">Flujo de viento</span>
+          <span className="truncate">Mostrar viento</span>
         </button>
       </div>
 
-      {/* Optional Expandable Technical Controls (Confidence + FRP Slider + Urban Perimeters) */}
+      {/* Technical Controls — Strictly inside "Avanzado" */}
       {showAdvanced && (
         <div className="mt-2.5 space-y-2.5 border-t border-[#E4E3DD] pt-2.5">
           <div>
             <div className="flex items-center justify-between text-[11px]">
-              <span className="text-[#52525B]">Umbral mínimo FRP</span>
-              <span className="font-mono font-semibold text-[#18181B] tabular-nums">
+              <span className="text-[#52525B]">Potencia mínima (FRP)</span>
+              <span className="font-semibold text-[#18181B] tabular-nums">
                 ≥ {filters.minFrp} MW
               </span>
             </div>
@@ -162,12 +164,12 @@ export function FilterDrawer({
           </div>
 
           <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] text-[#52525B]">Confianza</span>
+            <span className="text-[11px] text-[#52525B]">Confianza satelital</span>
             <div className="inline-flex gap-1">
               {(
                 [
                   { k: "high", l: "Alta" },
-                  { k: "nominal", l: "Nom." },
+                  { k: "nominal", l: "Nominal" },
                   { k: "low", l: "Baja" },
                 ] as const
               ).map(({ k, l }) => (
@@ -175,7 +177,7 @@ export function FilterDrawer({
                   key={k}
                   type="button"
                   onClick={() => toggleConfidence(k)}
-                  className={`rounded-xs border px-2 py-0.5 font-mono text-[10px] transition-colors ${
+                  className={`rounded-xs border px-2 py-0.5 text-[10px] font-medium transition-colors ${
                     filters.confidences[k]
                       ? "border-[#18181B] bg-[#18181B] text-white"
                       : "border-[#D6D5CE] bg-white text-[#6B6B68]"
@@ -186,6 +188,18 @@ export function FilterDrawer({
               ))}
             </div>
           </div>
+
+          <label className="flex cursor-pointer items-center justify-between text-[11px] text-[#52525B]">
+            <span>Ocultar falsos positivos (conf. baja / &lt;8 MW)</span>
+            <input
+              type="checkbox"
+              checked={filters.hideFalsePositives}
+              onChange={(e) =>
+                onChange({ ...filters, hideFalsePositives: e.target.checked })
+              }
+              className="h-3.5 w-3.5 accent-[#18181B]"
+            />
+          </label>
 
           <label className="flex cursor-pointer items-center justify-between text-[11px] text-[#52525B]">
             <span>Perímetros urbanos</span>
@@ -199,7 +213,7 @@ export function FilterDrawer({
         </div>
       )}
 
-      {/* Minimal Cartographic Legend (exact Image 1 bottom-left list) */}
+      {/* Simple Everyday Legend */}
       <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1 border-t border-[#E4E3DD] pt-2.5 text-[10.5px] text-[#52525B]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[#DC2626]" />
@@ -210,12 +224,12 @@ export function FilterDrawer({
           Puntos de calor
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-3 rounded-xs bg-[#64748B]/40" />
-          Pluma de humo
+          <span className="h-2.5 w-3 rounded-xs bg-[#64748B]/45" />
+          Humo
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-3 rounded-xs border border-dashed border-[#52525B]" />
-          Perímetro urbano
+          Zona urbana
         </span>
       </div>
     </div>

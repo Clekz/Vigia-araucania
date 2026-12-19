@@ -121,7 +121,7 @@ export function Factor30Card({
               <span
                 className={weather.factor30.humidityExceeded ? "font-semibold text-[#C93B2B]" : ""}
               >
-                HR ≤ 30%
+                Humedad ≤ 30%
               </span>{" "}
               |{" "}
               <span className={weather.factor30.windExceeded ? "font-semibold text-[#C93B2B]" : ""}>

@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ARAUCANIA_CENTER, DEFAULT_COMMUNE, getCommuneById } from "@/lib/communes";
 import {
-  bearingToShortCardinal,
+  bearingToCardinal,
   calculateDistanceKm,
   computeDetailedSpreadModel,
-  confidenceLabelEs,
   describeIntensity,
   findNearestCommune,
   formatEtaEs,
@@ -466,14 +465,15 @@ export function VigiaApp() {
                                     {hotspot.zoneHint ?? nearest.commune.name}
                                   </span>
                                 </span>
-                                <span className="shrink-0 font-mono text-[12px] font-semibold text-[#18181B] tabular-nums">
-                                  {formatNumberCL(hotspot.frp, 0)} MW
+                                <span
+                                  className={`shrink-0 text-[11.5px] font-semibold ${intensity.textColor}`}
+                                >
+                                  {intensity.label}
                                 </span>
                               </div>
-                              <div className="mt-0.5 pl-4 font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
-                                Avance {bearingToShortCardinal(model.downwindDeg)} · {etaText} ·{" "}
-                                {formatNumberCL(distFromUser, 1)} km · Conf:{" "}
-                                {confidenceLabelEs(hotspot.confidence)}
+                              <div className="mt-0.5 pl-4 text-[11px] text-[#6B6B68] tabular-nums">
+                                Humo al {bearingToCardinal(model.downwindDeg)} · {etaText} · a{" "}
+                                {formatNumberCL(distFromUser, 1)} km
                               </div>
                             </button>
                           </li>

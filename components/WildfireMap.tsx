@@ -1124,11 +1124,11 @@ export default function WildfireMap({
                 <Tooltip sticky direction="top">
                   <div className="font-sans">
                     <div className="font-semibold">
-                      {hotspot.zoneHint ?? `Foco ${intensity.label}`} ·{" "}
-                      <span className="font-mono">{formatNumberCL(hotspot.frp, 0)} MW</span>
+                      {hotspot.zoneHint ?? `Foco ${intensity.label}`} · Intensidad{" "}
+                      {intensity.label}
                     </div>
-                    <div className="font-mono text-[10px] text-zinc-300">
-                      Avance {bearingToShortCardinal(model.downwindDeg)} · ~
+                    <div className="text-[10.5px] text-zinc-300 tabular-nums">
+                      Humo hacia {bearingToShortCardinal(model.downwindDeg)} · avance ~
                       {formatNumberCL(model.estimatedSpreadKmh, 1)} km/h
                       {impacted ? ` · ${impacted.locality.name}` : ""}
                     </div>
