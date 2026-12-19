@@ -92,8 +92,8 @@ export function MethodologyModal({ open, onClose }: MethodologyModalProps) {
               <strong className="text-[var(--text-primary)]">sotavento</strong> (
               <code className="font-mono">(dirección + 180) % 360</code>), acotados entre 2 y
               14 km según viento, sequedad y FRP, cruzándose contra los perímetros urbanos de
-              26 localidades de Malleco y Cautín. Es una referencia orientativa y no reemplaza
-              modelos topográficos de combustible.
+              las 32 comunas de La Araucanía y localidades rurales clave. Es una referencia
+              orientativa y no reemplaza modelos topográficos de combustible.
             </p>
           </div>
 

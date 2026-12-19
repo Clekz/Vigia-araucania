@@ -13,7 +13,12 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { ARAUCANIA_CENTER, ARAUCANIA_LOCALITIES, COMMUNES } from "@/lib/communes";
+import {
+  ARAUCANIA_CENTER,
+  ARAUCANIA_LOCALITIES,
+  COMMUNES,
+  REGIONAL_ANCHOR_IDS,
+} from "@/lib/communes";
 import {
   aggregateCityImpacts,
   bearingToShortCardinal,
@@ -209,11 +214,11 @@ function createUrbanLabelIcon(
     ? "vigia-urban-sub-light-direct"
     : "vigia-urban-sub-light";
 
-  // Subtle vertical offset separating Temuco (north) & Padre Las Casas (south) so they never overlap
+  // Subtle vertical offsets separating adjacent commune pairs so labels never collide
   const offsetY =
-    locality.id === "temuco"
+    locality.id === "temuco" || locality.id === "freire"
       ? "-14px"
-      : locality.id === "padre-las-casas"
+      : locality.id === "padre-las-casas" || locality.id === "pitrufquen"
       ? "16px"
       : "0px";
 
@@ -780,22 +785,26 @@ function MapControllers({
   location,
   selectedHotspot,
   onScaleChange,
+  onZoomChange,
   onViewportCenterChange,
 }: {
   location: ReferenceLocation;
   selectedHotspot: Hotspot | null;
   onScaleChange: (km: number, widthPx: number) => void;
+  onZoomChange: (zoom: number) => void;
   onViewportCenterChange?: (lat: number, lon: number) => void;
 }) {
   const map = useMap();
 
   const updateScale = () => {
     const center = map.getCenter();
+    const zoom = map.getZoom();
+    onZoomChange(zoom);
     onViewportCenterChange?.(center.lat, center.lng);
 
     const metersPerPixel =
       (40075016.686 * Math.abs(Math.cos((center.lat * Math.PI) / 180))) /
-      Math.pow(2, map.getZoom() + 8);
+      Math.pow(2, zoom + 8);
     const targetMeters = metersPerPixel * 96;
     const niceSteps = [500, 1000, 2000, 5000, 10000, 20000, 50000];
     let chosen = niceSteps[0]!;
@@ -933,6 +942,7 @@ export default function WildfireMap({
   isDark,
 }: WildfireMapProps) {
   const [scaleInfo, setScaleInfo] = useState({ km: 10, widthPx: 86 });
+  const [currentZoom, setCurrentZoom] = useState(9);
   const isSatellite = baseLayer === "satellite";
   // Both Satellite and Dark-Mode Mapa use high-contrast light atmospheric overlays & dark city pills
   const isDarkCanvas = isSatellite || isDark;
@@ -1016,6 +1026,7 @@ export default function WildfireMap({
           location={location}
           selectedHotspot={selectedHotspot}
           onScaleChange={(km, widthPx) => setScaleInfo({ km, widthPx })}
+          onZoomChange={setCurrentZoom}
           onViewportCenterChange={onViewportCenterChange}
         />
 
@@ -1094,25 +1105,32 @@ export default function WildfireMap({
           );
         })}
 
-        {/* Primary communes outside active plumes: clean micro-labels on Satellite, quiet pins on Map */}
-        {ambientCommunes.map((c) =>
-          isSatellite ? (
-            <Marker
-              key={`ambient-sat-${c.id}`}
-              position={[c.lat, c.lon]}
-              zIndexOffset={500}
-              interactive={false}
-              icon={createUrbanLabelIcon(c, null, true, false)}
-            />
-          ) : (
+        {/* Progressive cartographic labeling for all 32 communes (anchor cities at regional zoom, all 32 at z >= 10) */}
+        {ambientCommunes.map((c) => {
+          const showSatLabel =
+            isSatellite && (currentZoom >= 10 || REGIONAL_ANCHOR_IDS.has(c.id));
+
+          if (showSatLabel) {
+            return (
+              <Marker
+                key={`ambient-sat-${c.id}`}
+                position={[c.lat, c.lon]}
+                zIndexOffset={500}
+                interactive={false}
+                icon={createUrbanLabelIcon(c, null, true, false)}
+              />
+            );
+          }
+
+          return (
             <CircleMarker
-              key={`ambient-map-${c.id}`}
+              key={`ambient-dot-${c.id}`}
               center={[c.lat, c.lon]}
               radius={2.4}
               pathOptions={{
-                color: isDark ? "#E4E4E7" : "#3F3F46",
+                color: isDarkCanvas ? "#E4E4E7" : "#3F3F46",
                 weight: 1,
-                fillColor: isDark ? "#141619" : "#FAFAF7",
+                fillColor: isDarkCanvas ? "#141619" : "#FAFAF7",
                 fillOpacity: 0.9,
               }}
             >
@@ -1122,8 +1140,8 @@ export default function WildfireMap({
                 </span>
               </Tooltip>
             </CircleMarker>
-          )
-        )}
+          );
+        })}
 
         {/* Reference GPS Pin */}
         {location.isGps && (

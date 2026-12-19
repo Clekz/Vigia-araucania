@@ -1,7 +1,7 @@
 "use client";
 
 import { Info, Loader2, Moon, Navigation, Radio, RefreshCw, Sun } from "lucide-react";
-import { COMMUNES } from "@/lib/communes";
+import { CAUTIN_COMMUNES, MALLECO_COMMUNES } from "@/lib/communes";
 import { formatCoordsDMS } from "@/lib/geo";
 import type { ThemeMode } from "@/lib/storage";
 import type { ReferenceLocation } from "@/lib/types";
@@ -70,15 +70,15 @@ export function Header({
               className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-2 py-1 text-xs font-semibold text-[var(--text-primary)] outline-none transition-colors hover:border-[var(--text-secondary)] focus:border-[var(--text-primary)]"
             >
               {location.isGps && <option value="gps">{location.label}</option>}
-              <optgroup label="Cautín">
-                {COMMUNES.filter((c) => c.province === "Cautín").map((c) => (
+              <optgroup label={`Cautín (${CAUTIN_COMMUNES.length})`}>
+                {CAUTIN_COMMUNES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Malleco">
-                {COMMUNES.filter((c) => c.province === "Malleco").map((c) => (
+              <optgroup label={`Malleco (${MALLECO_COMMUNES.length})`}>
+                {MALLECO_COMMUNES.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

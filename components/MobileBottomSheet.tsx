@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { HelpCircle, Loader2, Navigation, Pause, Play } from "lucide-react";
-import { COMMUNES } from "@/lib/communes";
+import { CAUTIN_COMMUNES, MALLECO_COMMUNES } from "@/lib/communes";
 import {
   bearingToShortCardinal,
   calculateBearingDeg,
@@ -301,11 +301,20 @@ export function MobileBottomSheet({
                 className="flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
               >
                 {location.isGps && <option value="gps">{location.label}</option>}
-                {COMMUNES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.province})
-                  </option>
-                ))}
+                <optgroup label={`Provincia de Cautín (${CAUTIN_COMMUNES.length})`}>
+                  {CAUTIN_COMMUNES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={`Provincia de Malleco (${MALLECO_COMMUNES.length})`}>
+                  {MALLECO_COMMUNES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
               <button
                 type="button"
