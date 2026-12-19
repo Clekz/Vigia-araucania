@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CircleMarker,
   MapContainer,
@@ -18,6 +18,26 @@ import {
   formatNumberCL,
 } from "@/lib/geo";
 import type { Hotspot, ReferenceLocation, WeatherData } from "@/lib/types";
+
+type BaseLayerId = "topo" | "osm";
+
+const BASE_LAYERS: Record<
+  BaseLayerId,
+  { label: string; url: string; attribution: string }
+> = {
+  topo: {
+    label: "Relieve",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution:
+      'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Source: Esri, HERE, Garmin, Intermap, USGS, OpenStreetMap',
+  },
+  osm: {
+    label: "Calles",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  },
+};
 
 export interface WildfireMapProps {
   hotspots: Hotspot[];
@@ -80,6 +100,8 @@ export default function WildfireMap({
   weather,
   showCones,
 }: WildfireMapProps) {
+  const [baseLayer, setBaseLayer] = useState<BaseLayerId>("topo");
+  const activeLayer = BASE_LAYERS[baseLayer];
   const windDirection = weather?.windDirection ?? 315;
   const windSpeed = weather?.windSpeed ?? 18;
   const downwindDeg = weather?.downwindDirection ?? (windDirection + 180) % 360;
@@ -108,8 +130,9 @@ export default function WildfireMap({
         className="h-full w-full z-0"
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          key={baseLayer}
+          attribution={activeLayer.attribution}
+          url={activeLayer.url}
         />
 
         <MapViewportController
@@ -201,10 +224,10 @@ export default function WildfireMap({
         })}
       </MapContainer>
 
-      {/* Subtle Floating Map Legend (Top-Right) */}
-      <div className="pointer-events-none absolute top-3 right-3 z-[400] hidden flex-col items-end gap-2 sm:flex">
-        <div className="pointer-events-auto rounded-xl border border-slate-200/90 bg-white/92 px-3 py-2 text-[11px] text-slate-600 shadow-sm backdrop-blur-md">
-          <div className="flex items-center gap-3">
+      {/* Subtle Floating Map Legend + Base Layer Switcher (Top-Right) */}
+      <div className="pointer-events-none absolute top-3 right-3 z-[400] flex flex-col items-end gap-2">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 text-[11px] text-slate-600 shadow-sm backdrop-blur-md">
+          <div className="hidden items-center gap-3 pr-1 sm:flex">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-red-700" />
               Alta / Extrema
@@ -221,6 +244,27 @@ export default function WildfireMap({
               <span className="inline-block h-2.5 w-4 rounded-xs border border-orange-500/60 bg-orange-500/20" />
               Cono humo ({bearingToCardinal(downwindDeg)})
             </span>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Tipo de mapa base"
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 text-[11px] font-medium sm:border-l"
+          >
+            {(["topo", "osm"] as BaseLayerId[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setBaseLayer(id)}
+                className={`rounded-md px-2 py-0.5 transition-colors ${
+                  baseLayer === id
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {BASE_LAYERS[id].label}
+              </button>
+            ))}
           </div>
         </div>
       </div>
