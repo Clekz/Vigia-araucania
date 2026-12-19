@@ -55,7 +55,8 @@ export interface Commune {
   lon: number;
   urbanRadiusKm: number;
   isPrimaryCommune: boolean;
-  populationLabel?: string;
+  criticalRoad: string;
+  fuelContext: string;
 }
 
 export interface ReferenceLocation {
@@ -95,17 +96,19 @@ export interface CityImpact {
 
 export interface DetailedSpreadModel {
   downwindDeg: number;
-  fireFrontPolygon: [number, number][]; // Inner elliptical fire head & flanks
-  emberZonePolygon: [number, number][]; // Mid spotting / dense smoke corridor
-  smokePlumePolygon: [number, number][]; // Outer Gaussian-shaped smoke dispersion plume (2-14 km)
+  fireFrontPolygon: [number, number][]; // Organic irregular charred burn perimeter
+  activeFrontEdges: [number, number][][]; // Leading downwind flame-front polylines (glowing rim)
+  interiorEmbers: [number, number][]; // Scattered bright thermal ember points inside scar
+  emberZonePolygon: [number, number][]; // Mid spotting / interface corridor
+  smokePlumePolygon: [number, number][]; // Outer smoke plume bounds (2-14 km)
   centerline: [number, number][]; // Geodesic downwind trajectory axis
   fireHeadKm: number;
   emberReachKm: number;
   smokeReachKm: number;
-  estimatedSpreadKmh: number; // Head rate of spread (km/h)
-  estimatedSpreadMMin: number; // Head rate of spread (m/min)
+  estimatedSpreadKmh: number;
+  estimatedSpreadMMin: number;
   smokeSpeedKmh: number;
-  fuelDrynessLabel: "Húmedo" | "Normal" | "Seco" | "Muy seco (Crítico)";
+  fuelDrynessLabel: "Húmedo" | "Normal" | "Seco" | "Muy seco";
   lengthToBreadthRatio: number;
   impactedCities: CityImpact[];
 }

@@ -7,15 +7,13 @@ export const ARAUCANIA_BOUNDS: [[number, number], [number, number]] = [
   [-37.5, -70.8],
 ];
 
-export const ARAUCANIA_CENTER: [number, number] = [-38.46, -72.64];
+export const ARAUCANIA_CENTER: [number, number] = [-38.45, -72.64];
 
 /**
- * Full locality network across Malleco & Cautín used for spatial plume impact detection
- * and city-aware map overlays. Primary communes (isPrimaryCommune: true) populate the
- * commune selector dropdown.
+ * 26 Araucanía cities and urban-rural interface localities across Malleco & Cautín,
+ * enriched with urban radius, critical road corridors and dominant fuel context.
  */
 export const ARAUCANIA_LOCALITIES: Commune[] = [
-  // 12 Primary Communes (selector + map)
   {
     id: "temuco",
     name: "Temuco",
@@ -24,7 +22,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.5904,
     urbanRadiusKm: 4.2,
     isPrimaryCommune: true,
-    populationLabel: "Capital regional",
+    criticalRoad: "Ruta 5 Sur / S-20",
+    fuelContext: "Interfaz urbano-agrícola",
   },
   {
     id: "padre-las-casas",
@@ -34,7 +33,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.5961,
     urbanRadiusKm: 2.6,
     isPrimaryCommune: true,
-    populationLabel: "Área metropolitana",
+    criticalRoad: "Ruta 5 Sur / S-51",
+    fuelContext: "Interfaz urbana / matorral",
   },
   {
     id: "angol",
@@ -44,7 +44,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.7086,
     urbanRadiusKm: 2.8,
     isPrimaryCommune: true,
-    populationLabel: "Capital de Malleco",
+    criticalRoad: "Ruta 180 / R-86",
+    fuelContext: "Plantación forestal / Nahuelbuta",
   },
   {
     id: "victoria",
@@ -54,6 +55,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.3329,
     urbanRadiusKm: 2.3,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta 5 Sur / CH-181",
+    fuelContext: "Pradera seca / forestal",
   },
   {
     id: "lautaro",
@@ -63,6 +66,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.4366,
     urbanRadiusKm: 2.2,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta 5 Sur / S-11-R",
+    fuelContext: "Agrícola / matorral",
   },
   {
     id: "villarrica",
@@ -72,6 +77,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.2279,
     urbanRadiusKm: 2.4,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta CH-199",
+    fuelContext: "Bosque nativo / interfaz lacustre",
   },
   {
     id: "pucon",
@@ -81,6 +88,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -71.9543,
     urbanRadiusKm: 2.0,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta CH-199",
+    fuelContext: "Bosque nativo cordillerano",
   },
   {
     id: "lumaco",
@@ -90,6 +99,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.9056,
     urbanRadiusKm: 1.5,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta R-72-P / R-86",
+    fuelContext: "Plantación forestal / matorral",
   },
   {
     id: "puren",
@@ -99,6 +110,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -73.0711,
     urbanRadiusKm: 1.6,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta R-60-P / R-86",
+    fuelContext: "Bosque nativo / Nahuelbuta",
   },
   {
     id: "galvarino",
@@ -108,6 +121,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.7828,
     urbanRadiusKm: 1.5,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta S-10 / S-16",
+    fuelContext: "Plantación forestal / pradera",
   },
   {
     id: "nueva-imperial",
@@ -117,6 +132,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.9503,
     urbanRadiusKm: 2.0,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta S-40",
+    fuelContext: "Interfaz agrícola / ribera",
   },
   {
     id: "cholchol",
@@ -126,9 +143,11 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.8492,
     urbanRadiusKm: 1.4,
     isPrimaryCommune: true,
+    criticalRoad: "Ruta S-20",
+    fuelContext: "Matorral / forestal",
   },
 
-  // Secondary towns & high-exposure urban-rural interfaces in Malleco & Cautín
+  // Secondary towns & rural interfaces
   {
     id: "traiguen",
     name: "Traiguén",
@@ -137,6 +156,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.6717,
     urbanRadiusKm: 2.0,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta R-86",
+    fuelContext: "Agrícola / forestal",
   },
   {
     id: "capitan-pastene",
@@ -146,6 +167,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.9896,
     urbanRadiusKm: 1.2,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta R-72-P",
+    fuelContext: "Bosque nativo / plantación",
   },
   {
     id: "labranza",
@@ -155,6 +178,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.7568,
     urbanRadiusKm: 2.1,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta S-40",
+    fuelContext: "Interfaz urbano-rural",
   },
   {
     id: "pillanlelbun",
@@ -164,6 +189,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.5236,
     urbanRadiusKm: 1.5,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta 5 Sur",
+    fuelContext: "Interfaz industrial / pradera",
   },
   {
     id: "cajon",
@@ -173,6 +200,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.5027,
     urbanRadiusKm: 1.4,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta S-31",
+    fuelContext: "Interfaz urbana / ribera",
   },
   {
     id: "selva-oscura",
@@ -182,6 +211,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.1869,
     urbanRadiusKm: 1.1,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta R-825",
+    fuelContext: "Forestal / pradera seca",
   },
   {
     id: "tijeral",
@@ -191,6 +222,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.6247,
     urbanRadiusKm: 1.2,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta 180",
+    fuelContext: "Agrícola / forestal",
   },
   {
     id: "collipulli",
@@ -200,6 +233,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.4356,
     urbanRadiusKm: 2.0,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta 5 Sur",
+    fuelContext: "Forestal / quebrada Malleco",
   },
   {
     id: "ercilla",
@@ -209,6 +244,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.3767,
     urbanRadiusKm: 1.3,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta 5 Sur",
+    fuelContext: "Forestal / agrícola",
   },
   {
     id: "los-sauces",
@@ -218,6 +255,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.8336,
     urbanRadiusKm: 1.4,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta R-86",
+    fuelContext: "Pradera / plantación",
   },
   {
     id: "carahue",
@@ -227,6 +266,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -73.1614,
     urbanRadiusKm: 1.8,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta S-40",
+    fuelContext: "Cordillera de la Costa",
   },
   {
     id: "vilcun",
@@ -236,6 +277,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.2261,
     urbanRadiusKm: 1.6,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta S-31",
+    fuelContext: "Agrícola / precordillera",
   },
   {
     id: "freire",
@@ -245,6 +288,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.6258,
     urbanRadiusKm: 1.6,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta 5 Sur / CH-199",
+    fuelContext: "Agrícola / matorral",
   },
   {
     id: "pitrufquen",
@@ -254,6 +299,8 @@ export const ARAUCANIA_LOCALITIES: Commune[] = [
     lon: -72.6367,
     urbanRadiusKm: 1.8,
     isPrimaryCommune: false,
+    criticalRoad: "Ruta 5 Sur",
+    fuelContext: "Ribera Toltén / agrícola",
   },
 ];
 

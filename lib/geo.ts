@@ -74,10 +74,16 @@ export function bearingToShortCardinal(deg: number): string {
   return CARDINALS_SHORT[idx] ?? "N";
 }
 
-/**
- * Helper: offsets an origin point by (forwardKm along downwindDeg, lateralKm perpendicular right)
- * using Turf geodesic destination calls.
- */
+/** Deterministic string hash for reproducible organic burn shapes & urban outlines */
+function hashString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
 function offsetGeodesic(
   originLonLat: [number, number],
   downwindDeg: number,
@@ -109,37 +115,100 @@ function offsetGeodesic(
 }
 
 /**
- * Generates a realistic elliptical wildfire perimeter (Anderson/Rothermel style):
- * fast head downwind, moderate flanks, slow backing fire upwind.
+ * Generates an organic multi-lobed wildfire burn perimeter (like real satellite burn scars)
+ * plus extracts the advancing active flame-front edge segments and interior hot embers.
  */
-function buildAsymmetricFireEllipse(
+function buildOrganicFireGeometry(
+  id: string,
   lat: number,
   lon: number,
   downwindDeg: number,
   headKm: number,
   backKm: number,
   flankHalfWidthKm: number,
-  steps = 28
-): [number, number][] {
+  frp: number
+): {
+  perimeter: [number, number][];
+  activeFrontEdges: [number, number][][];
+  interiorEmbers: [number, number][];
+} {
+  const seed = hashString(id) * Math.PI * 2;
+  const seed2 = hashString(`${id}-b`) * Math.PI * 2;
   const origin: [number, number] = [lon, lat];
-  const a = (headKm + backKm) / 2;
-  const centerShift = headKm - a; // Shifts ellipse center downwind
-  const b = flankHalfWidthKm;
 
-  const coords: [number, number][] = [];
-  for (let i = 0; i <= steps; i++) {
+  const a = (headKm + backKm) / 2;
+  const centerShift = headKm - a;
+  const b = flankHalfWidthKm;
+  const steps = 44;
+
+  const rawPoints: Array<{ coord: [number, number]; theta: number }> = [];
+
+  for (let i = 0; i < steps; i++) {
     const theta = (2 * Math.PI * i) / steps;
-    const forward = centerShift + a * Math.cos(theta);
-    const lateral = b * Math.sin(theta);
-    coords.push(offsetGeodesic(origin, downwindDeg, forward, lateral));
+    // Multi-harmonic organic terrain perturbation (irregular tongues & inlets)
+    const harmonic =
+      1 +
+      0.17 * Math.sin(theta * 3 + seed) +
+      0.11 * Math.cos(theta * 5 + seed2) +
+      0.07 * Math.sin(theta * 8 + seed * 1.7);
+
+    // Slightly sharpen leading downwind tongues
+    const headBoost = Math.cos(theta) > 0.2 ? 1 + 0.08 * Math.cos(theta) : 1;
+    const forward = centerShift + a * Math.cos(theta) * harmonic * headBoost;
+    const lateral = b * Math.sin(theta) * harmonic;
+    rawPoints.push({
+      coord: offsetGeodesic(origin, downwindDeg, forward, lateral),
+      theta,
+    });
   }
-  return coords;
+
+  const perimeter = rawPoints.map((p) => p.coord);
+  if (perimeter.length > 0) {
+    perimeter.push(perimeter[0]!);
+  }
+
+  // Extract advancing active flame-front rim (head + upper/lower advancing flanks: |theta| <= 125°)
+  const mainFront: [number, number][] = [];
+  const startIdx = Math.floor((steps * 240) / 360);
+  const count = Math.floor((steps * 240) / 360);
+  for (let k = 0; k <= count; k++) {
+    const pt = rawPoints[(startIdx + k) % steps];
+    if (pt) mainFront.push(pt.coord);
+  }
+
+  // Secondary pocket along the opposite flank for intense fires
+  const activeFrontEdges: [number, number][][] = [mainFront];
+  if (frp >= 45) {
+    const flankPocket: [number, number][] = [];
+    const pocketStart = Math.floor(steps * 0.38);
+    for (let k = 0; k <= 7; k++) {
+      const pt = rawPoints[(pocketStart + k) % steps];
+      if (pt) flankPocket.push(pt.coord);
+    }
+    if (flankPocket.length >= 3) {
+      activeFrontEdges.push(flankPocket);
+    }
+  }
+
+  // Scattered glowing thermal points inside the scar (VIIRS sub-pixel hotspots)
+  const emberCount = frp >= 80 ? 7 : frp >= 35 ? 5 : 3;
+  const interiorEmbers: [number, number][] = [];
+  for (let i = 0; i < emberCount; i++) {
+    const r1 = hashString(`${id}-e1-${i}`);
+    const r2 = hashString(`${id}-e2-${i}`);
+    const angle = r1 * Math.PI * 2;
+    const radFrac = 0.2 + r2 * 0.58;
+    const fwd = centerShift + a * Math.cos(angle) * radFrac;
+    const latOff = b * Math.sin(angle) * radFrac;
+    interiorEmbers.push(offsetGeodesic(origin, downwindDeg, fwd, latOff));
+  }
+
+  return { perimeter, activeFrontEdges, interiorEmbers };
 }
 
 /**
- * Generates an aerodynamic teardrop/Gaussian dispersion plume polygon:
- * narrower near the ignition source, widening smoothly along the downwind corridor,
- * with a softly rounded leading front (not a sharp flat triangle).
+ * Generates an aerodynamic teardrop/Gaussian dispersion plume polygon for geometric
+ * intersection checks and subtle light-map dispersion rendering.
  */
 function buildAerodynamicPlume(
   lat: number,
@@ -152,45 +221,65 @@ function buildAerodynamicPlume(
   const origin: [number, number] = [lon, lat];
   const coords: [number, number][] = [];
 
-  // Smooth profile width(u) for u in [0..1] along downwind axis
-  // Peaks around u=0.72 and rounds smoothly to 0 at u=1.0
   const widthAt = (u: number): number => {
     const nose = Math.pow(Math.max(0, 1 - u), 0.45);
     const growth = 0.22 + 0.92 * Math.pow(u, 0.62);
     return maxHalfWidthKm * Math.min(1, growth * nose * 1.32);
   };
 
-  // Start slightly behind origin (upwind heel)
   coords.push(offsetGeodesic(origin, downwindDeg, -backMarginKm, 0));
 
-  // Right flank going downwind
   const sideSteps = 12;
   for (let i = 0; i <= sideSteps; i++) {
     const u = i / sideSteps;
     const fwd = -backMarginKm * 0.4 + u * (lengthKm + backMarginKm * 0.4);
-    const w = widthAt(u);
-    coords.push(offsetGeodesic(origin, downwindDeg, fwd, w));
+    coords.push(offsetGeodesic(origin, downwindDeg, fwd, widthAt(u)));
   }
 
-  // Smooth rounded leading nose at tip
   const tipArcSteps = 5;
   for (let i = 1; i < tipArcSteps; i++) {
-    const frac = i / tipArcSteps; // 0..1 from right to left
+    const frac = i / tipArcSteps;
     const angle = Math.PI / 2 - frac * Math.PI;
     const fwd = lengthKm - maxHalfWidthKm * 0.14 + Math.cos(angle) * maxHalfWidthKm * 0.18;
     const latOffset = Math.sin(angle) * widthAt(0.95);
     coords.push(offsetGeodesic(origin, downwindDeg, fwd, latOffset));
   }
 
-  // Left flank returning upwind
   for (let i = sideSteps; i >= 0; i--) {
     const u = i / sideSteps;
     const fwd = -backMarginKm * 0.4 + u * (lengthKm + backMarginKm * 0.4);
-    const w = widthAt(u);
-    coords.push(offsetGeodesic(origin, downwindDeg, fwd, -w));
+    coords.push(offsetGeodesic(origin, downwindDeg, fwd, -widthAt(u)));
   }
 
   coords.push(coords[0]!);
+  return coords;
+}
+
+/**
+ * Generates a realistic multi-sided urban perimeter polygon around a city's center
+ * (replacing generic circular outlines with structured architectural urban footprints).
+ */
+export function buildUrbanPerimeterPolygon(locality: Commune): [number, number][] {
+  const seed = hashString(`urban-${locality.id}`) * Math.PI * 2;
+  const center = point([locality.lon, locality.lat]);
+  const vertices = 14;
+  const coords: [number, number][] = [];
+
+  for (let i = 0; i < vertices; i++) {
+    const deg = (360 * i) / vertices;
+    const rad = (deg * Math.PI) / 180;
+    // Irregular polygonal footprint resembling real urban grid expansion along valleys/roads
+    const mod =
+      0.84 +
+      0.22 * Math.sin(rad * 2 + seed) +
+      0.14 * Math.cos(rad * 3 + seed * 1.4) +
+      0.08 * Math.sin(rad * 5 + seed * 0.7);
+    const rKm = locality.urbanRadiusKm * mod;
+    const dest = destination(center, rKm, deg, { units: "kilometers" });
+    const [dLon, dLat] = dest.geometry.coordinates;
+    coords.push([dLat!, dLon!]);
+  }
+  if (coords.length > 0) coords.push(coords[0]!);
   return coords;
 }
 
@@ -206,10 +295,6 @@ function toGeoJsonRing(latLonCoords: [number, number][]): [number, number][] {
   return ring;
 }
 
-/**
- * Checks whether a city (represented by its center + urban perimeter ring) intersects
- * a GeoJSON polygon. This makes the model adapt to city sizes (e.g. Temuco vs Lumaco).
- */
 function localityIntersectsPolygon(
   locality: Commune,
   polyCoords: [number, number][]
@@ -217,12 +302,10 @@ function localityIntersectsPolygon(
   if (polyCoords.length < 4) return false;
   const poly = polygon([toGeoJsonRing(polyCoords)]);
 
-  // Check city center
   if (booleanPointInPolygon(point([locality.lon, locality.lat]), poly)) {
     return true;
   }
 
-  // Check 8 urban perimeter boundary points around the city's urbanRadiusKm
   const center = point([locality.lon, locality.lat]);
   for (let deg = 0; deg < 360; deg += 45) {
     const edgePt = destination(center, locality.urbanRadiusKm, deg, {
@@ -232,46 +315,11 @@ function localityIntersectsPolygon(
       return true;
     }
   }
-
   return false;
 }
 
 /**
- * Backwards-compatible wrapper for simple smoke cone callers.
- */
-export function computeSmokeConePolygon(
-  lat: number,
-  lon: number,
-  windFromDeg: number,
-  windSpeedKmh: number,
-  frp: number
-): { positions: [number, number][]; lengthKm: number; downwindDeg: number } {
-  const model = computeDetailedSpreadModel(
-    {
-      id: "tmp",
-      lat,
-      lon,
-      frp,
-      confidence: "nominal",
-      acqDate: "",
-      acqTime: "",
-      timestamp: "",
-      satellite: "",
-    },
-    null,
-    windFromDeg,
-    windSpeedKmh
-  );
-  return {
-    positions: model.smokePlumePolygon,
-    lengthKm: model.smokeReachKm,
-    downwindDeg: model.downwindDeg,
-  };
-}
-
-/**
- * Computes a 3-tier aerodynamic wildfire & smoke propagation model adapted to local weather
- * and geometrically evaluated against Araucanía cities and localities.
+ * Full wildfire & smoke propagation model with organic fire fronts and city-perimeter analysis.
  */
 export function computeDetailedSpreadModel(
   hotspot: Hotspot,
@@ -286,61 +334,57 @@ export function computeDetailedSpreadModel(
 
   const downwindDeg = getDownwindDirection(windFromDeg);
 
-  // Fuel dryness multiplier derived from temperature & relative humidity
   const tempFactor = Math.max(0.75, Math.min(1.35, 0.8 + (temperature - 15) * 0.024));
   const humidityFactor = Math.max(0.7, Math.min(1.45, 1.48 - humidity * 0.011));
   const drynessIndex = tempFactor * humidityFactor;
 
   let fuelDrynessLabel: DetailedSpreadModel["fuelDrynessLabel"] = "Normal";
   if (humidity <= 25 && temperature >= 30) {
-    fuelDrynessLabel = "Muy seco (Crítico)";
+    fuelDrynessLabel = "Muy seco";
   } else if (humidity <= 38 || temperature >= 28) {
     fuelDrynessLabel = "Seco";
   } else if (humidity >= 68) {
     fuelDrynessLabel = "Húmedo";
   }
 
-  // Intensity factor from FRP (MW): small anomalies (<10 MW) produce compact plumes,
-  // while high-energy wildfires (35-140+ MW) project long ember & smoke corridors.
-  const frpLog = Math.log10(Math.max(1, hotspot.frp) + 1); // ~0.3 to ~2.2
+  const frpLog = Math.log10(Math.max(1, hotspot.frp) + 1);
   const intensityScale = Math.min(1.15, Math.max(0.32, Math.pow(hotspot.frp / 40, 0.35)));
 
-  // Outer smoke dispersion plume strictly bounded between 2 km and 14 km
-  const rawSmokeKm = (1.6 + windSpeed * 0.16 + frpLog * 2.2) * Math.min(1.1, 0.55 + intensityScale * 0.5);
+  const rawSmokeKm =
+    (1.6 + windSpeed * 0.16 + frpLog * 2.2) * Math.min(1.1, 0.55 + intensityScale * 0.5);
   const smokeReachKm = Math.round(Math.min(14, Math.max(2, rawSmokeKm)) * 10) / 10;
 
-  // Mid ember / dense smoke corridor (scales strongly with FRP + dryness)
   const emberReachKm =
     Math.round(
-      Math.min(7.2, Math.max(0.7, smokeReachKm * (0.32 + drynessIndex * 0.08) * intensityScale)) * 10
+      Math.min(7.2, Math.max(0.7, smokeReachKm * (0.32 + drynessIndex * 0.08) * intensityScale)) *
+        10
     ) / 10;
 
-  // Active elliptical fire head (0.35 km - 2.9 km)
   const fireHeadKm =
     Math.round(
       Math.min(
-        2.9,
-        Math.max(0.35, (0.3 + frpLog * 0.42 + windSpeed * 0.025 * drynessIndex) * intensityScale)
+        3.1,
+        Math.max(0.4, (0.35 + frpLog * 0.48 + windSpeed * 0.026 * drynessIndex) * intensityScale)
       ) * 100
     ) / 100;
-  const fireBackKm = Math.round(Math.min(0.42, Math.max(0.14, fireHeadKm * 0.22)) * 100) / 100;
+  const fireBackKm = Math.round(Math.min(0.6, Math.max(0.18, fireHeadKm * 0.28)) * 100) / 100;
 
-  // Length-to-Breadth ratio grows with wind speed (stronger wind => narrower, more elongated fire)
   const lengthToBreadthRatio =
-    Math.round(Math.min(4.2, Math.max(1.35, 1.2 + windSpeed * 0.055)) * 10) / 10;
+    Math.round(Math.min(3.6, Math.max(1.35, 1.2 + windSpeed * 0.045)) * 10) / 10;
   const fireFlankHalfWidthKm = (fireHeadKm + fireBackKm) / (2 * lengthToBreadthRatio);
 
-  // Opening half-width for ~35° outer smoke dispersion cone (tan(17.5°) ≈ 0.315)
   const smokeMaxHalfWidthKm = Math.max(0.65, smokeReachKm * 0.315);
   const emberMaxHalfWidthKm = Math.max(0.42, emberReachKm * 0.25);
 
-  const fireFrontPolygon = buildAsymmetricFireEllipse(
+  const organicFire = buildOrganicFireGeometry(
+    hotspot.id,
     hotspot.lat,
     hotspot.lon,
     downwindDeg,
     fireHeadKm,
     fireBackKm,
-    fireFlankHalfWidthKm
+    fireFlankHalfWidthKm,
+    hotspot.frp
   );
 
   const emberZonePolygon = buildAerodynamicPlume(
@@ -348,7 +392,7 @@ export function computeDetailedSpreadModel(
     hotspot.lon,
     downwindDeg,
     emberReachKm,
-    fireBackKm * 1.15,
+    fireBackKm * 1.1,
     emberMaxHalfWidthKm
   );
 
@@ -357,26 +401,25 @@ export function computeDetailedSpreadModel(
     hotspot.lon,
     downwindDeg,
     smokeReachKm,
-    fireBackKm * 1.35,
+    fireBackKm * 1.25,
     smokeMaxHalfWidthKm
   );
 
-  // Geodesic downwind trajectory axis (6 points for smooth animated directional polyline)
   const origin: [number, number] = [hotspot.lon, hotspot.lat];
   const centerline: [number, number][] = [];
   for (let i = 0; i <= 5; i++) {
     centerline.push(offsetGeodesic(origin, downwindDeg, (smokeReachKm * i) / 5, 0));
   }
 
-  // Estimated Rate of Spread (ROS) for fire head & smoke transport speed
   const rawSpreadKmh =
     (0.28 + windSpeed * 0.045) * drynessIndex * (0.72 + frpLog * 0.28);
   const estimatedSpreadKmh = Math.round(Math.min(4.8, Math.max(0.2, rawSpreadKmh)) * 10) / 10;
   const estimatedSpreadMMin = Math.round((estimatedSpreadKmh * 1000) / 60);
   const smokeSpeedKmh = Math.round(Math.max(8, windSpeed * 0.88) * 10) / 10;
 
-  // Spatial City Impact Detection across all 26 Araucanía cities & rural localities
   const impactedCities: CityImpact[] = [];
+  const isSignificantFire = hotspot.frp >= 12 && hotspot.confidence !== "low";
+
   for (const locality of ARAUCANIA_LOCALITIES) {
     const distKm = calculateDistanceKm(
       hotspot.lat,
@@ -384,14 +427,12 @@ export function computeDetailedSpreadModel(
       locality.lat,
       locality.lon
     );
-    // Fast bounding skip
     if (distKm > smokeReachKm + locality.urbanRadiusKm + 2.5) continue;
 
     let exposure: CityExposureLevel | null = null;
-    const isSignificantFire = hotspot.frp >= 12 && hotspot.confidence !== "low";
     if (
       isSignificantFire &&
-      (localityIntersectsPolygon(locality, fireFrontPolygon) ||
+      (localityIntersectsPolygon(locality, organicFire.perimeter) ||
         localityIntersectsPolygon(locality, emberZonePolygon))
     ) {
       exposure = "direct";
@@ -445,7 +486,9 @@ export function computeDetailedSpreadModel(
 
   return {
     downwindDeg,
-    fireFrontPolygon,
+    fireFrontPolygon: organicFire.perimeter,
+    activeFrontEdges: organicFire.activeFrontEdges,
+    interiorEmbers: organicFire.interiorEmbers,
     emberZonePolygon,
     smokePlumePolygon,
     centerline,
@@ -461,10 +504,6 @@ export function computeDetailedSpreadModel(
   };
 }
 
-/**
- * Aggregates city-level impact alerts across all active hotspots, keeping the highest
- * severity exposure (direct > smoke > nearby) and closest hotspot for each affected town.
- */
 export function aggregateCityImpacts(
   modelsByHotspot: Array<{ hotspot: Hotspot; model: DetailedSpreadModel }>
 ): CityImpact[] {
@@ -504,6 +543,19 @@ export function formatEtaEs(minutes: number | null): string {
   return m >= 10 ? `~${h} h ${m} min` : `~${h} h`;
 }
 
+export function formatCoordsDMS(lat: number, lon: number): string {
+  const fmt = (val: number, pos: string, neg: string) => {
+    const dir = val >= 0 ? pos : neg;
+    const abs = Math.abs(val);
+    const d = Math.floor(abs);
+    const mFloat = (abs - d) * 60;
+    const m = Math.floor(mFloat);
+    const s = Math.round((mFloat - m) * 60);
+    return `${d}°${String(m).padStart(2, "0")}'${String(s).padStart(2, "0")}"${dir}`;
+  };
+  return `${fmt(lat, "N", "S")} · ${fmt(lon, "E", "O")}`;
+}
+
 export function findNearestCommune(
   lat: number,
   lon: number
@@ -529,9 +581,8 @@ export function findNearestCommune(
 
 export interface IntensityDescription {
   label: "Baja" | "Moderada" | "Alta" | "Extrema";
-  plainText: string;
-  colorHex: string;
-  badgeClass: string;
+  dotColor: string;
+  textColor: string;
 }
 
 export function describeIntensity(
@@ -541,38 +592,28 @@ export function describeIntensity(
   if (frp >= 85) {
     return {
       label: "Extrema",
-      plainText:
-        "Foco de energía muy alta, compatible con un incendio activo de gran intensidad.",
-      colorHex: "#b91c1c",
-      badgeClass: "bg-red-100 text-red-900 border-red-300",
+      dotColor: "#B91C1C",
+      textColor: "text-[#991B1B]",
     };
   }
   if (frp >= 35) {
     return {
       label: "Alta",
-      plainText:
-        "Foco intenso con fuerte liberación de calor y columna de humo probable.",
-      colorHex: "#dc2626",
-      badgeClass: "bg-red-50 text-red-800 border-red-200",
+      dotColor: "#DC2626",
+      textColor: "text-[#B91C1C]",
     };
   }
-  if (frp >= 12) {
+  if (frp >= 12 || confidence === "high") {
     return {
       label: "Moderada",
-      plainText:
-        "Anomalía térmica intermedia; puede ser un foco activo en expansión o quema controlada.",
-      colorHex: "#ea580c",
-      badgeClass: "bg-orange-50 text-orange-800 border-orange-200",
+      dotColor: "#D97706",
+      textColor: "text-[#B45309]",
     };
   }
   return {
     label: "Baja",
-    plainText:
-      confidence === "low"
-        ? "Señal térmica débil y confianza baja; podría ser un aserradero, techo cálido o quema menor."
-        : "Energía térmica baja; compatible con foco incipiente, brasas residuales o quema pequeña.",
-    colorHex: "#d97706",
-    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+    dotColor: "#EAB308",
+    textColor: "text-[#A16207]",
   };
 }
 
@@ -600,6 +641,18 @@ export function formatChileTime(isoTimestamp: string): string {
 
   return new Intl.DateTimeFormat("es-CL", {
     timeZone: "America/Santiago",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+export function formatChileDateTime(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return isoTimestamp;
+
+  return new Intl.DateTimeFormat("es-CL", {
+    timeZone: "America/Santiago",
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -613,21 +666,17 @@ export function formatRelativeTimeEs(isoTimestamp: string, nowMs = Date.now()): 
   if (Number.isNaN(dateMs)) return "recientemente";
 
   const diffMin = Math.max(0, Math.round((nowMs - dateMs) / 60000));
-  if (diffMin < 1) return "hace menos de 1 min";
-  if (diffMin < 60) return `hace ${diffMin} min`;
+  if (diffMin < 1) return "Hace <1 min";
+  if (diffMin < 60) return `Hace ${diffMin} min`;
   const hours = Math.floor(diffMin / 60);
   const remMin = diffMin % 60;
   if (hours < 24) {
-    return remMin > 0 ? `hace ${hours} h ${remMin} min` : `hace ${hours} h`;
+    return remMin > 0 ? `Hace ${hours}h ${remMin}m` : `Hace ${hours}h`;
   }
   const days = Math.floor(hours / 24);
-  return days === 1 ? "hace 1 día" : `hace ${days} días`;
+  return days === 1 ? "Hace 1 día" : `Hace ${days} días`;
 }
 
-/**
- * Converts a UTC Date to an ISO-8601 string with the actual America/Santiago offset
- * (automatically handles Chile Summer/Winter DST: -03:00 or -04:00).
- */
 export function toChileIsoString(date: Date): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Santiago",

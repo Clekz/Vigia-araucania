@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 
 export const TIMELAPSE_ALL_STEP = 12; // 0..11 = twelve 4h blocks covering 48h, 12 = All 48h
 
@@ -10,146 +10,94 @@ interface TimelapseBarProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
   activeCount: number;
-  totalCount: number;
-  blockCounts: number[]; // 12 counts corresponding to steps 0..11
 }
 
-export function getTimelapseWindowLabel(step: number): string {
-  if (step >= TIMELAPSE_ALL_STEP) {
-    return "Últimas 48 h (acumulado)";
-  }
+export function getTimelapseShortLabel(step: number): string {
+  if (step >= TIMELAPSE_ALL_STEP) return "Actual (48h)";
   const startHoursAgo = 48 - step * 4;
   const endHoursAgo = startHoursAgo - 4;
-  if (endHoursAgo === 0) {
-    return "Últimas 4 h (más reciente)";
-  }
-  return `Hace ${startHoursAgo} h a ${endHoursAgo} h`;
+  return endHoursAgo === 0 ? "-4h → Ahora" : `-${startHoursAgo}h a -${endHoursAgo}h`;
 }
 
+/**
+ * Architectural hairline Time-Lapse strip matching Image 1 & Image 2:
+ * Flat alabaster plate, crisp play button, calibrated 4h tick marks, tabular readout.
+ */
 export function TimelapseBar({
   step,
   onChangeStep,
   isPlaying,
   onTogglePlay,
   activeCount,
-  totalCount,
-  blockCounts,
 }: TimelapseBarProps) {
-  const isAll = step >= TIMELAPSE_ALL_STEP;
-  const maxBlock = Math.max(1, ...blockCounts);
-
   return (
-    <div className="rounded-2xl border border-slate-200/95 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-md sm:px-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Play/Pause + Label */}
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            aria-label={isPlaying ? "Pausar time-lapse" : "Reproducir time-lapse"}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-slate-800 text-white shadow-sm transition-transform hover:scale-105"
-          >
-            {isPlaying ? (
-              <Pause className="h-3.5 w-3.5" />
-            ) : (
-              <Play className="h-3.5 w-3.5 translate-x-0.5" />
-            )}
-          </button>
+    <div className="flex items-center gap-3.5 rounded-md border border-[#D6D5CE] bg-[#FAFAF7]/96 px-3.5 py-2 shadow-xs backdrop-blur-xs">
+      <button
+        type="button"
+        onClick={onTogglePlay}
+        aria-label={isPlaying ? "Pausar time-lapse" : "Reproducir time-lapse"}
+        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D6D5CE] bg-white text-[#18181B] transition-colors hover:border-[#18181B] hover:bg-[#F4F3EE]"
+      >
+        {isPlaying ? (
+          <Pause className="h-3.5 w-3.5 fill-current" />
+        ) : (
+          <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+        )}
+      </button>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-              <Clock className="h-3.5 w-3.5 text-orange-600" />
-              <span>Evolución 48 h</span>
-              <span className="hidden text-slate-300 sm:inline">·</span>
-              <span className="hidden font-semibold text-orange-700 sm:inline">
-                {getTimelapseWindowLabel(step)}
-              </span>
-            </div>
-            <div className="text-[11px] font-semibold text-orange-700 sm:hidden">
-              {getTimelapseWindowLabel(step)}
-            </div>
-          </div>
-        </div>
-
-        {/* Active Count + Quick Reset to 48h */}
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-900 tabular-nums">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                activeCount > 0 ? "animate-pulse bg-orange-600" : "bg-slate-300"
-              }`}
-            />
-            {activeCount} {activeCount === 1 ? "foco" : "focos"}
-            {!isAll && totalCount > 0 && (
-              <span className="font-normal text-slate-400">/ {totalCount}</span>
-            )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-semibold tracking-[0.08em] text-[#52525B] uppercase">
+            Time-Lapse · Últimas 48h
           </span>
-
-          {!isAll && (
-            <button
-              type="button"
-              onClick={() => onChangeStep(TIMELAPSE_ALL_STEP)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span className="hidden sm:inline">Ver 48h</span>
-            </button>
-          )}
+          <span className="font-mono text-[10.5px] font-semibold text-[#18181B] tabular-nums">
+            {getTimelapseShortLabel(step)} · {activeCount}{" "}
+            {activeCount === 1 ? "foco" : "focos"}
+          </span>
         </div>
-      </div>
 
-      {/* 12-block Interactive Activity Sparkline */}
-      <div className="mt-2 flex h-7 items-end gap-1 px-0.5" aria-label="Actividad por bloques de 4 horas">
-        {blockCounts.map((count, idx) => {
-          const heightPct = count > 0 ? Math.max(22, Math.round((count / maxBlock) * 100)) : 12;
-          const isCurrent = step === idx;
-          const isIncluded = isAll || isCurrent;
-          return (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => onChangeStep(idx)}
-              title={`${getTimelapseWindowLabel(idx)}: ${count} ${count === 1 ? "foco" : "focos"}`}
-              className="group flex h-full flex-1 items-end rounded-xs focus:outline-none"
-            >
+        <div className="relative mt-1.5">
+          {/* Calibrated 12-tick background scale */}
+          <div
+            className="pointer-events-none absolute inset-x-1 top-1/2 flex -translate-y-1/2 justify-between"
+            aria-hidden="true"
+          >
+            {Array.from({ length: 13 }).map((_, idx) => (
               <span
-                className={`block w-full rounded-t-sm transition-all ${
-                  isCurrent
-                    ? "bg-gradient-to-t from-red-600 to-orange-500 shadow-xs"
-                    : isIncluded && count > 0
-                    ? "bg-orange-400/75 group-hover:bg-orange-500"
-                    : count > 0
-                    ? "bg-slate-300/80 group-hover:bg-orange-300"
-                    : "bg-slate-200/70 group-hover:bg-slate-300"
+                key={idx}
+                className={`block w-px ${
+                  idx % 3 === 0 ? "h-2.5 bg-[#A1A1AA]" : "h-1.5 bg-[#D6D5CE]"
                 }`}
-                style={{ height: `${heightPct}%` }}
               />
-            </button>
-          );
-        })}
-      </div>
+            ))}
+          </div>
 
-      {/* Slider */}
-      <div className="mt-1">
-        <input
-          type="range"
-          min={0}
-          max={TIMELAPSE_ALL_STEP}
-          step={1}
-          value={step}
-          aria-label="Ventana temporal en bloques de 4 horas"
-          onChange={(e) => onChangeStep(Number(e.target.value))}
-          className="vigia-range w-full cursor-pointer"
-        />
-        <div className="mt-0.5 flex justify-between text-[10px] font-medium text-slate-400 tabular-nums">
-          <span>-48 h</span>
-          <span>-36 h</span>
-          <span>-24 h</span>
-          <span>-12 h</span>
-          <span>-4 h</span>
-          <span className={isAll ? "font-bold text-orange-700" : ""}>Todas</span>
+          <input
+            type="range"
+            min={0}
+            max={TIMELAPSE_ALL_STEP}
+            step={1}
+            value={step}
+            aria-label="Ventana temporal de 48 horas en bloques de 4 horas"
+            onChange={(e) => onChangeStep(Number(e.target.value))}
+            className="vigia-timeline-range relative z-10 cursor-pointer"
+          />
+        </div>
+
+        <div className="mt-1 flex justify-between font-mono text-[9.5px] text-[#6B6B68] tabular-nums">
+          <span>-48h</span>
+          <span>-36h</span>
+          <span>-24h</span>
+          <span>-12h</span>
+          <span className={step >= TIMELAPSE_ALL_STEP ? "font-semibold text-[#18181B]" : ""}>
+            Actual
+          </span>
         </div>
       </div>
+
+      <span className="hidden border-l border-[#E4E3DD] pl-3 font-mono text-[11px] font-medium text-[#52525B] sm:inline">
+        1x
+      </span>
     </div>
   );
 }

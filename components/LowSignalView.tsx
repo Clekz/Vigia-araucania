@@ -1,41 +1,30 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Building2,
-  Clock,
-  Flame,
-  PhoneCall,
-  SignalLow,
-  Sparkles,
-  WifiOff,
-  Wind,
-} from "lucide-react";
+import { useState } from "react";
+import { Check, Download, Loader2, Navigation, Share2 } from "lucide-react";
+import { COMMUNES } from "@/lib/communes";
 import {
   bearingToCardinal,
+  bearingToShortCardinal,
   calculateBearingDeg,
   calculateDistanceKm,
-  confidenceLabelEs,
   describeIntensity,
   findNearestCommune,
   formatChileTime,
-  formatEtaEs,
   formatNumberCL,
   formatRelativeTimeEs,
 } from "@/lib/geo";
-import type { CityImpact, Hotspot, ReferenceLocation, WeatherData } from "@/lib/types";
-import { Factor30Card } from "./Factor30Card";
+import { saveCachedReport } from "@/lib/storage";
+import type { Hotspot, ReferenceLocation, WeatherData } from "@/lib/types";
 
 interface LowSignalViewProps {
   hotspots: Hotspot[];
-  impactedCities: CityImpact[];
   location: ReferenceLocation;
   onSelectCommune: (communeId: string) => void;
   onRequestGps: () => void;
   gpsLoading: boolean;
   gpsError: string | null;
   weather: WeatherData | null;
-  weatherLoading: boolean;
   lastUpdatedAt: string | null;
   isFromCache: boolean;
   isSimulation: boolean;
@@ -43,243 +32,308 @@ interface LowSignalViewProps {
   onExitLowSignal: () => void;
 }
 
+/**
+ * Ultra-lightweight high-contrast text view modeled directly on Image 3 (right iPhone):
+ * Unmounts the map completely (zero tile downloads), adds Save Offline + Share SMS actions.
+ */
 export function LowSignalView({
   hotspots,
-  impactedCities,
   location,
   onSelectCommune,
   onRequestGps,
   gpsLoading,
   gpsError,
   weather,
-  weatherLoading,
   lastUpdatedAt,
   isFromCache,
   isSimulation,
   onEnableSimulation,
   onExitLowSignal,
 }: LowSignalViewProps) {
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [copiedNotice, setCopiedNotice] = useState(false);
+
   const downwindDeg = weather?.downwindDirection ?? 135;
-  const smokeDirectionLabel = bearingToCardinal(downwindDeg);
+  const smokeShort = bearingToShortCardinal(downwindDeg);
+  const smokeFull = bearingToCardinal(downwindDeg);
 
   const sortedHotspots = hotspots
     .map((h) => {
       const distanceKm = calculateDistanceKm(location.lat, location.lon, h.lat, h.lon);
       const bearingDeg = calculateBearingDeg(location.lat, location.lon, h.lat, h.lon);
-      const cardinal = bearingToCardinal(bearingDeg);
+      const cardinalShort = bearingToShortCardinal(bearingDeg);
+      const cardinalFull = bearingToCardinal(bearingDeg);
       const nearest = findNearestCommune(h.lat, h.lon);
       const intensity = describeIntensity(h.frp, h.confidence);
-      return { hotspot: h, distanceKm, cardinal, nearest, intensity };
+      return { hotspot: h, distanceKm, cardinalShort, cardinalFull, nearest, intensity };
     })
     .sort((a, b) => a.distanceKm - b.distanceKm);
 
-  return (
-    <main className="mx-auto max-w-3xl px-3 py-4 sm:px-4 sm:py-6">
-      {/* Low Signal High-Contrast Header Banner */}
-      <div className="rounded-2xl border-2 border-slate-900 bg-slate-900 p-4 text-white">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <SignalLow className="h-5 w-5 text-amber-400" />
-            <div>
-              <h2 className="text-sm font-bold tracking-tight sm:text-base">
-                Modo Baja Señal activo (Mapa desmontado)
-              </h2>
-              <p className="text-xs text-slate-300">
-                Cero descarga de mapas · Alto contraste para emergencias y zonas rurales.
-              </p>
-            </div>
-          </div>
+  const riskLabel = weather
+    ? weather.factor30.riskLevel === "Crítico 30-30-30"
+      ? "FACTOR 30-30-30: RIESGO EXTREMO"
+      : `FACTOR 30-30-30: RIESGO ${weather.factor30.riskLevel.toUpperCase()}`
+    : "FACTOR 30-30-30";
 
+  const riskPillClass =
+    weather?.factor30.riskLevel === "Crítico 30-30-30"
+      ? "border-[#E8B4AE] bg-[#FCECEB] text-[#991B1B]"
+      : weather?.factor30.riskLevel === "Alto"
+      ? "border-[#E5CFA3] bg-[#FBF2E1] text-[#92400E]"
+      : "border-[#D6D5CE] bg-[#F1F1EC] text-[#3F3F46]";
+
+  const handleSaveOffline = () => {
+    saveCachedReport({
+      hotspots,
+      weather,
+      savedAt: lastUpdatedAt ?? new Date().toISOString(),
+      locationId: location.id,
+    });
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2600);
+  };
+
+  const buildSmsSummary = (): string => {
+    const weatherPart = weather
+      ? `${formatNumberCL(weather.temperature, 0)}°C, ${weather.humidity}% HR, viento ${formatNumberCL(
+          weather.windSpeed,
+          0
+        )} km/h ${bearingToShortCardinal(weather.windDirection)} (${weather.factor30.riskLevel})`
+      : "sin lectura clima";
+
+    const top = sortedHotspots[0];
+    const firePart = top
+      ? `Foco más cercano a ${formatNumberCL(top.distanceKm, 1)} km al ${top.cardinalFull} (${
+          top.nearest.commune.name
+        }, ${formatNumberCL(top.hotspot.frp, 0)} MW), humo hacia el ${smokeFull}.`
+      : "Sin focos activos detectados en las últimas 48h.";
+
+    return `Vigía Araucanía (${location.label}): ${weatherPart}. ${firePart}`;
+  };
+
+  const handleShareSms = () => {
+    const body = buildSmsSummary();
+    const isMobile =
+      typeof navigator !== "undefined" &&
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+    if (isMobile) {
+      window.location.href = `sms:?body=${encodeURIComponent(body)}`;
+      return;
+    }
+
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(body).then(() => {
+        setCopiedNotice(true);
+        window.setTimeout(() => setCopiedNotice(false), 2600);
+      });
+    }
+  };
+
+  return (
+    <div className="min-h-[calc(100dvh-3rem)] bg-[#FAFAF7]">
+      {/* Warm Sand Top Status Bar (Exact Image 3 Right Layout) */}
+      <div className="border-b border-[#E5D7BC] bg-[#F5EAD5] px-4 py-2">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+          <span className="font-mono text-[10.5px] font-semibold tracking-[0.08em] text-[#6E4D1B] uppercase">
+            Modo Baja Señal ·{" "}
+            {isSimulation ? "Simulación" : isFromCache ? "Caché Offline" : "En Línea / Caché"}
+          </span>
           <button
             type="button"
             onClick={onExitLowSignal}
-            className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700"
+            className="font-mono text-[10.5px] font-semibold text-[#18181B] underline underline-offset-2"
           >
             Volver al mapa
           </button>
         </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-700 pt-2.5 text-xs text-slate-300">
-          <span className="inline-flex items-center gap-1.5 tabular-nums">
-            <Clock className="h-3.5 w-3.5 text-slate-400" />
-            Última actualización:{" "}
-            <strong className="text-white">
-              {lastUpdatedAt ? formatRelativeTimeEs(lastUpdatedAt) : "Sin registro"}
-            </strong>
-          </span>
-          {isFromCache && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 font-medium text-amber-300">
-              <WifiOff className="h-3 w-3" />
-              Mostrando último reporte guardado en dispositivo
-            </span>
-          )}
-          {isSimulation && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-medium text-amber-200">
-              Escenario de Simulación
-            </span>
-          )}
-        </div>
       </div>
 
-      {/* Factor 30-30-30 Card */}
-      <div className="mt-4">
-        <Factor30Card
-          location={location}
-          onSelectCommune={onSelectCommune}
-          onRequestGps={onRequestGps}
-          gpsLoading={gpsLoading}
-          gpsError={gpsError}
-          weather={weather}
-          weatherLoading={weatherLoading}
-        />
-      </div>
-
-      {/* High-Contrast City Impact Alerts */}
-      {impactedCities.length > 0 && (
-        <section className="mt-4 rounded-2xl border-2 border-red-700 bg-red-50 p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-red-950">
-            <Building2 className="h-4 w-4 text-red-700" />
-            Localidades bajo trayectoria de humo o pavesas ({impactedCities.length})
-          </div>
-          <ul className="mt-2.5 space-y-1.5 text-xs text-red-950">
-            {impactedCities.map((impact) => (
-              <li
-                key={impact.locality.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-white px-3 py-2"
-              >
-                <span className="font-bold">
-                  {impact.locality.name} ({impact.locality.province}) —{" "}
-                  {impact.exposure === "direct"
-                    ? "Riesgo directo de pavesas / frente"
-                    : impact.exposure === "smoke"
-                    ? "Columna de humo probable"
-                    : "Cercanía preventiva"}
-                </span>
-                <span className="font-semibold text-red-800 tabular-nums">
-                  Foco a {formatNumberCL(impact.distanceKm, 1)} km ·{" "}
-                  {impact.exposure === "direct"
-                    ? `ETA ${formatEtaEs(impact.frontEtaMinutes)}`
-                    : impact.exposure === "smoke"
-                    ? `Humo ${formatEtaEs(impact.smokeEtaMinutes)}`
-                    : "Monitoreo"}
-                </span>
-              </li>
+      <main className="mx-auto max-w-xl px-4 py-4">
+        {/* Compact Commune & GPS Selector */}
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Comuna de referencia"
+            value={location.isGps ? "gps" : location.id}
+            onChange={(e) => {
+              if (e.target.value !== "gps") onSelectCommune(e.target.value);
+            }}
+            className="flex-1 rounded-md border border-[#D6D5CE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#18181B] outline-none"
+          >
+            {location.isGps && <option value="gps">{location.label}</option>}
+            {COMMUNES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.province})
+              </option>
             ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Sorted Hotspots List */}
-      <section className="mt-5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-sm font-bold tracking-tight text-slate-900">
-            Focos ordenados por cercanía a {location.label}
-          </h3>
-          <span className="text-xs font-semibold text-slate-600 tabular-nums">
-            {sortedHotspots.length}{" "}
-            {sortedHotspots.length === 1 ? "foco activo" : "focos activos"}
-          </span>
-        </div>
-
-        {sortedHotspots.length === 0 ? (
-          <div className="mt-3 rounded-2xl border border-slate-300 bg-white p-5 text-center">
-            <p className="text-sm font-semibold text-slate-900">
-              No hay focos de calor en la lista actual.
-            </p>
-            <p className="mt-1 text-xs text-slate-600">
-              Si estás en modo En Vivo y no hay anomalías térmicas detectadas en las últimas 48 h, puedes revisar un escenario simulado.
-            </p>
-            {!isSimulation && (
-              <button
-                type="button"
-                onClick={onEnableSimulation}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                Probar Modo Simulación
-              </button>
+          </select>
+          <button
+            type="button"
+            onClick={onRequestGps}
+            disabled={gpsLoading}
+            className="inline-flex items-center gap-1 rounded-md border border-[#D6D5CE] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] hover:bg-[#F4F3EE]"
+          >
+            {gpsLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Navigation className="h-3.5 w-3.5" />
             )}
-          </div>
-        ) : (
-          <ol className="mt-3 space-y-2.5">
-            {sortedHotspots.map(({ hotspot, distanceKm, cardinal, nearest, intensity }) => (
-              <li
-                key={hotspot.id}
-                className="rounded-xl border-2 border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-400"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-slate-950 tabular-nums">
-                    A {formatNumberCL(distanceKm, 1)} km al {cardinal} — Intensidad{" "}
-                    {intensity.label} — Humo hacia el {smokeDirectionLabel}
-                  </p>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${intensity.badgeClass}`}
-                  >
-                    <Flame className="h-3 w-3" />
-                    {formatNumberCL(hotspot.frp, 1)} MW
-                  </span>
-                </div>
+            <span>GPS</span>
+          </button>
+        </div>
 
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-700">
-                  <span>
-                    <strong>Sector:</strong>{" "}
-                    {hotspot.zoneHint ??
-                      `${formatNumberCL(nearest.distanceKm, 1)} km al ${nearest.cardinal} de ${nearest.commune.name}`}
-                  </span>
-                  <span>
-                    <strong>Confianza:</strong> {confidenceLabelEs(hotspot.confidence)}
-                  </span>
-                  <span className="tabular-nums">
-                    <strong>Hora (CL):</strong> {formatChileTime(hotspot.timestamp)}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-orange-800">
-                    <Wind className="h-3 w-3" />
-                    Humo → {smokeDirectionLabel}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ol>
+        {gpsError && (
+          <p className="mt-1.5 text-xs text-[#C93B2B]" role="alert">
+            {gpsError}
+          </p>
         )}
-      </section>
 
-      {/* Emergency Contacts Bar */}
-      <footer className="mt-6 rounded-2xl border border-slate-300 bg-slate-100 p-4 text-xs text-slate-800">
-        <div className="flex items-center gap-2 font-bold text-slate-900">
-          <PhoneCall className="h-4 w-4 text-red-600" />
-          Teléfonos de Emergencia en Chile
+        {/* Factor 30-30-30 Single Clean Card (Exact Image 3 Right Phone) */}
+        <section className="mt-3.5 rounded-lg border border-[#D6D5CE] bg-white px-4 py-3.5">
+          <div
+            className={`inline-block rounded-xs border px-2 py-0.5 font-mono text-[10.5px] font-semibold tracking-[0.05em] uppercase ${riskPillClass}`}
+          >
+            {riskLabel}
+          </div>
+
+          {weather ? (
+            <div className="mt-2 font-mono text-[18px] font-bold tracking-tight text-[#18181B] tabular-nums">
+              {formatNumberCL(weather.temperature, 0)}°C{" "}
+              <span className="text-[#C4C3BC]">·</span> {weather.humidity}% HR{" "}
+              <span className="text-[#C4C3BC]">·</span>{" "}
+              {formatNumberCL(weather.windSpeed, 0)} km/h{" "}
+              {bearingToShortCardinal(weather.windDirection)}
+            </div>
+          ) : (
+            <div className="mt-2 font-mono text-xs text-[#6B6B68]">
+              Sin conexión meteorológica.
+            </div>
+          )}
+        </section>
+
+        {/* Sorted Hotspots List */}
+        <section className="mt-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-[#6B6B68] uppercase">
+              Focos de Calor Cercanos
+            </h2>
+            <span className="font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+              {sortedHotspots.length} activos
+            </span>
+          </div>
+
+          {sortedHotspots.length === 0 ? (
+            <div className="mt-3 rounded-lg border border-[#D6D5CE] bg-white p-4 text-center">
+              <p className="text-xs font-semibold text-[#18181B]">
+                No hay focos activos detectados en las últimas 48h.
+              </p>
+              {!isSimulation && (
+                <button
+                  type="button"
+                  onClick={onEnableSimulation}
+                  className="mt-2.5 rounded-md border border-[#18181B] bg-[#18181B] px-3 py-1.5 font-mono text-[11px] font-medium text-white"
+                >
+                  Probar Modo Simulación
+                </button>
+              )}
+            </div>
+          ) : (
+            <ol className="mt-2 divide-y divide-[#E4E3DD] border-y border-[#E4E3DD]">
+              {sortedHotspots.map(
+                ({
+                  hotspot,
+                  distanceKm,
+                  cardinalShort,
+                  cardinalFull,
+                  nearest,
+                  intensity,
+                }) => (
+                  <li key={hotspot.id} className="py-3">
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: intensity.dotColor }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[14px] font-bold tracking-tight text-[#18181B] tabular-nums">
+                          A {formatNumberCL(distanceKm, 1)} km {cardinalShort} —{" "}
+                          {nearest.commune.name}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11.5px] text-[#52525B] tabular-nums">
+                          Intensidad {intensity.label} ({formatNumberCL(hotspot.frp, 0)} MW) ·
+                          Humo hacia {smokeFull} ({smokeShort}) ·{" "}
+                          {formatRelativeTimeEs(hotspot.timestamp)}
+                        </p>
+                        {hotspot.zoneHint && (
+                          <p className="mt-0.5 text-[11px] text-[#6B6B68]">
+                            Sector: {hotspot.zoneHint} · {cardinalFull} de {location.label}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                )
+              )}
+            </ol>
+          )}
+        </section>
+
+        {/* Bottom Action Buttons (Guardar Offline + Compartir SMS — Exact Image 3 Right Phone) */}
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={handleSaveOffline}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#D6D5CE] bg-white px-3 py-2.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+          >
+            {savedNotice ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                <span>Guardado</span>
+              </>
+            ) : (
+              <>
+                <Download className="h-3.5 w-3.5" />
+                <span>Guardar Offline</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleShareSms}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#D6D5CE] bg-white px-3 py-2.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EE]"
+          >
+            {copiedNotice ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                <span>Resumen copiado</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="h-3.5 w-3.5" />
+                <span>Compartir SMS</span>
+              </>
+            )}
+          </button>
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <a
-            href="tel:130"
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center font-semibold hover:bg-slate-50"
-          >
-            CONAF <span className="block text-base font-bold text-red-700">130</span>
-          </a>
-          <a
-            href="tel:132"
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center font-semibold hover:bg-slate-50"
-          >
-            Bomberos <span className="block text-base font-bold text-red-700">132</span>
-          </a>
-          <a
-            href="tel:133"
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center font-semibold hover:bg-slate-50"
-          >
-            Carabineros <span className="block text-base font-bold text-slate-900">133</span>
-          </a>
-          <a
-            href="tel:131"
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-center font-semibold hover:bg-slate-50"
-          >
-            SAMU <span className="block text-base font-bold text-slate-900">131</span>
-          </a>
-        </div>
-        <p className="mt-2.5 flex items-start gap-1.5 text-[11px] text-slate-600">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-          Herramienta informativa complementaria. Ante peligro inminente, obedece siempre las órdenes de evacuación oficial SAE de SENAPRED.
-        </p>
-      </footer>
-    </main>
+
+        {/* Minimal Footer */}
+        <footer className="mt-5 border-t border-[#E4E3DD] pt-3 text-center font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
+          <div>
+            {lastUpdatedAt
+              ? `Actualizado ${formatRelativeTimeEs(lastUpdatedAt)} · ${formatChileTime(
+                  lastUpdatedAt
+                )} CL`
+              : "Sin sincronización reciente"}{" "}
+            · Datos locales guardados
+          </div>
+          <div className="mt-1.5 text-[#52525B]">
+            Emergencias: <a href="tel:130" className="font-semibold underline">CONAF 130</a> ·{" "}
+            <a href="tel:132" className="font-semibold underline">Bomberos 132</a> ·{" "}
+            <a href="tel:133" className="font-semibold underline">Carabineros 133</a>
+          </div>
+        </footer>
+      </main>
+    </div>
   );
 }
