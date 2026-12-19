@@ -115,12 +115,12 @@ function getSpriteBank(): SpriteBank {
       const sy = cy + l.dy + 6;
       const g = ctx.createRadialGradient(sx, sy, l.r * 0.08, sx, sy, l.r);
       if (isSatellite) {
-        g.addColorStop(0, "rgba(68, 78, 92, 0.36)");
-        g.addColorStop(0.55, "rgba(92, 104, 118, 0.16)");
+        g.addColorStop(0, "rgba(68, 78, 92, 0.20)");
+        g.addColorStop(0.55, "rgba(92, 104, 118, 0.09)");
         g.addColorStop(1, "rgba(92, 104, 118, 0)");
       } else {
-        g.addColorStop(0, "rgba(51, 65, 85, 0.34)");
-        g.addColorStop(0.55, "rgba(71, 85, 105, 0.16)");
+        g.addColorStop(0, "rgba(51, 65, 85, 0.20)");
+        g.addColorStop(0.55, "rgba(71, 85, 105, 0.09)");
         g.addColorStop(1, "rgba(100, 116, 139, 0)");
       }
       ctx.fillStyle = g;
@@ -135,12 +135,12 @@ function getSpriteBank(): SpriteBank {
       const hy = cy + l.dy - 4;
       const g = ctx.createRadialGradient(hx, hy, l.r * 0.05, hx, hy, l.r * 0.92);
       if (isSatellite) {
-        g.addColorStop(0, "rgba(248, 250, 252, 0.48)");
-        g.addColorStop(0.5, "rgba(222, 230, 238, 0.25)");
+        g.addColorStop(0, "rgba(248, 250, 252, 0.28)");
+        g.addColorStop(0.5, "rgba(222, 230, 238, 0.14)");
         g.addColorStop(1, "rgba(196, 206, 218, 0)");
       } else {
-        g.addColorStop(0, "rgba(108, 122, 138, 0.28)");
-        g.addColorStop(0.55, "rgba(148, 163, 184, 0.12)");
+        g.addColorStop(0, "rgba(108, 122, 138, 0.17)");
+        g.addColorStop(0.55, "rgba(148, 163, 184, 0.07)");
         g.addColorStop(1, "rgba(148, 163, 184, 0)");
       }
       ctx.fillStyle = g;
@@ -466,13 +466,13 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
             tipPt.y
           );
           if (isSatellite) {
-            grad.addColorStop(0, `rgba(224, 230, 238, ${(0.28 * strength).toFixed(3)})`);
-            grad.addColorStop(0.55, `rgba(196, 206, 218, ${(0.15 * strength).toFixed(3)})`);
+            grad.addColorStop(0, `rgba(224, 230, 238, ${(0.16 * strength).toFixed(3)})`);
+            grad.addColorStop(0.55, `rgba(196, 206, 218, ${(0.08 * strength).toFixed(3)})`);
             grad.addColorStop(1, "rgba(180, 192, 205, 0)");
           } else {
-            grad.addColorStop(0, `rgba(71, 85, 105, ${(0.28 * strength).toFixed(3)})`);
-            grad.addColorStop(0.55, `rgba(100, 116, 139, ${(0.15 * strength).toFixed(3)})`);
-            grad.addColorStop(1, "rgba(148, 163, 184, 0.02)");
+            grad.addColorStop(0, `rgba(71, 85, 105, ${(0.17 * strength).toFixed(3)})`);
+            grad.addColorStop(0.55, `rgba(100, 116, 139, ${(0.09 * strength).toFixed(3)})`);
+            grad.addColorStop(1, "rgba(148, 163, 184, 0.01)");
           }
           ctx.fillStyle = grad;
           ctx.fill();
@@ -620,7 +620,7 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
 
               const envelope =
                 Math.sin(Math.min(1, u) * Math.PI * 0.88 + 0.2) * (1 - u * 0.42);
-              ctx.globalAlpha = Math.min(0.92, envelope * intensityScale * src.weight);
+              ctx.globalAlpha = Math.min(0.62, envelope * intensityScale * src.weight * 0.72);
 
               ctx.drawImage(
                 smokeSprite,
@@ -633,7 +633,7 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
 
             // Delicate wind-sheared wisp filament along each strand
             if (plumePx >= 42) {
-              ctx.globalAlpha = isSatellite ? 0.24 : 0.18;
+              ctx.globalAlpha = isSatellite ? 0.15 : 0.11;
               ctx.strokeStyle = isSatellite ? "#F8FAFC" : "#475569";
               ctx.lineWidth = Math.max(1.4, Math.min(4, plumePx * 0.02));
               ctx.lineCap = "round";
