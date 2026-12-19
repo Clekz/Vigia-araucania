@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Inter } from "next/font/google";
+import { Archivo, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -14,6 +14,13 @@ const archivo = Archivo({
   weight: ["500", "600", "700"],
   display: "swap",
   variable: "--font-display-ui",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-mono-tech",
 });
 
 export const metadata: Metadata = {
@@ -34,7 +41,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es-CL" className={`${inter.variable} ${archivo.variable}`}>
+    <html
+      lang="es-CL"
+      className={`${inter.variable} ${archivo.variable} ${jetbrainsMono.variable}`}
+    >
       <body className="font-sans antialiased bg-[#FAFAF7] text-[#18181B] selection:bg-[#C93B2B]/15 selection:text-[#18181B]">
         {children}
       </body>

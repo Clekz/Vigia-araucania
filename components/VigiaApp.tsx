@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ARAUCANIA_CENTER, DEFAULT_COMMUNE, getCommuneById } from "@/lib/communes";
 import {
-  bearingToCardinal,
+  bearingToShortCardinal,
+  calculateBearingDeg,
   calculateDistanceKm,
   computeDetailedSpreadModel,
   describeIntensity,
@@ -86,8 +87,9 @@ export function VigiaApp() {
   // Client clock anchor (initialized in useEffect for zero SSR hydration mismatch)
   const [simReferenceMs, setSimReferenceMs] = useState<number>(0);
 
-  // Selection, Filters & Time-Lapse
+  // Selection, Sort, Filters & Time-Lapse
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<"nearest" | "intense">("nearest");
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [timelapseStep, setTimelapseStep] = useState<number>(TIMELAPSE_ALL_STEP);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -264,23 +266,34 @@ export function VigiaApp() {
     [visibleHotspots, selectedHotspotId]
   );
 
-  // Ranked Propagation & Localities list (sorted by intensity + proximity, exact Image 2 structure)
+  // Propagation & Localities list sorted by proximity (default: Cercanos) or intensity (Intensos)
   const propagationRows = useMemo(() => {
-    return visibleHotspots
-      .map((hotspot) => {
-        const model = computeDetailedSpreadModel(hotspot, activeWeather);
-        const nearest = findNearestCommune(hotspot.lat, hotspot.lon);
-        const distFromUser = calculateDistanceKm(
-          location.lat,
-          location.lon,
-          hotspot.lat,
-          hotspot.lon
-        );
-        const topImpact = model.impactedCities[0] ?? null;
-        return { hotspot, model, nearest, distFromUser, topImpact };
-      })
-      .sort((a, b) => b.hotspot.frp - a.hotspot.frp);
-  }, [visibleHotspots, activeWeather, location.lat, location.lon]);
+    const rows = visibleHotspots.map((hotspot) => {
+      const model = computeDetailedSpreadModel(hotspot, activeWeather);
+      const nearest = findNearestCommune(hotspot.lat, hotspot.lon);
+      const distFromUser = calculateDistanceKm(
+        location.lat,
+        location.lon,
+        hotspot.lat,
+        hotspot.lon
+      );
+      const bearingShort = bearingToShortCardinal(
+        calculateBearingDeg(location.lat, location.lon, hotspot.lat, hotspot.lon)
+      );
+      const topImpact =
+        model.impactedCities.find(
+          (c) => c.exposure === "direct" || c.exposure === "smoke"
+        ) ?? null;
+      return { hotspot, model, nearest, distFromUser, bearingShort, topImpact };
+    });
+
+    rows.sort((a, b) =>
+      sortMode === "nearest"
+        ? a.distFromUser - b.distFromUser || b.hotspot.frp - a.hotspot.frp
+        : b.hotspot.frp - a.hotspot.frp || a.distFromUser - b.distFromUser
+    );
+    return rows;
+  }, [visibleHotspots, activeWeather, location.lat, location.lon, sortMode]);
 
   const handleSelectCommune = (communeId: string) => {
     const found = getCommuneById(communeId);
@@ -397,7 +410,7 @@ export function VigiaApp() {
               gpsError={gpsError}
             />
 
-            {/* Dynamic Middle Slot: Either Hotspot Telemetry Sheet (Image 1) OR Propagation List (Image 2) */}
+            {/* Dynamic Middle Slot: Either Hotspot Telemetry Sheet OR Propagation List with clean scroll fade */}
             {selectedHotspot ? (
               <HotspotDetailPanel
                 hotspot={selectedHotspot}
@@ -406,84 +419,144 @@ export function VigiaApp() {
                 onClose={() => setSelectedHotspotId(null)}
               />
             ) : (
-              <section className="flex-1 overflow-y-auto px-4 py-3.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
-                    Propagación y Localidades
-                  </h2>
-                  <span className="text-[11px] font-medium text-[#6B6B68] tabular-nums">
-                    {visibleHotspots.length}
-                  </span>
-                </div>
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <section className="flex-1 overflow-y-auto px-4 pt-3.5 pb-7">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1">
+                      <h2 className="font-display truncate text-[10px] font-semibold tracking-[0.04em] text-[#6B6B68] uppercase">
+                        Propagación y localidades
+                      </h2>
+                      <span className="shrink-0 font-mono text-[10px] font-medium text-[#6B6B68] tabular-nums">
+                        ({visibleHotspots.length})
+                      </span>
+                    </div>
 
-                {propagationRows.length === 0 ? (
-                  <div className="mt-3 border-t border-[#ECEBE6] pt-3">
-                    <p className="text-xs text-[#52525B]">
-                      {hotspotsLoading && !isSimulation
-                        ? "Consultando satélite VIIRS..."
-                        : liveHotspotsStatus === "ok"
-                        ? "Sin focos activos detectados en La Araucanía (48h)."
-                        : liveStatusMessage ?? "Sin focos visibles."}
-                    </p>
-                    {!isSimulation && !hotspotsLoading && (
+                    {/* Compact Sort Selector: Cercanos | Intensos */}
+                    <div
+                      role="group"
+                      aria-label="Ordenar focos"
+                      className="inline-flex shrink-0 items-center rounded-sm border border-[#D6D5CE] bg-[#F4F3EE] p-0.5 text-[9.5px] font-medium"
+                    >
                       <button
                         type="button"
-                        onClick={() => handleToggleSimulation(true)}
-                        className="mt-2.5 rounded-md border border-[#18181B] bg-[#18181B] px-3 py-1.5 font-mono text-[11px] font-medium text-white transition-colors hover:bg-[#27272A]"
+                        onClick={() => setSortMode("nearest")}
+                        className={`rounded-xs px-1.5 py-0.5 transition-colors ${
+                          sortMode === "nearest"
+                            ? "bg-white text-[#18181B] shadow-2xs"
+                            : "text-[#6B6B68] hover:text-[#18181B]"
+                        }`}
                       >
-                        Activar Simulación (24 focos)
+                        Cercanos
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => setSortMode("intense")}
+                        className={`rounded-xs px-1.5 py-0.5 transition-colors ${
+                          sortMode === "intense"
+                            ? "bg-white text-[#18181B] shadow-2xs"
+                            : "text-[#6B6B68] hover:text-[#18181B]"
+                        }`}
+                      >
+                        Intensos
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  <ul className="mt-2.5 divide-y divide-[#ECEBE6]">
-                    {propagationRows
-                      .slice(0, 12)
-                      .map(({ hotspot, model, nearest, distFromUser, topImpact }) => {
-                        const intensity = describeIntensity(
-                          hotspot.frp,
-                          hotspot.confidence
-                        );
-                        const etaText = topImpact
-                          ? topImpact.exposure === "direct"
-                            ? formatEtaEs(topImpact.frontEtaMinutes)
-                            : formatEtaEs(topImpact.smokeEtaMinutes)
-                          : `${formatNumberCL(distFromUser, 1)} km`;
 
-                        return (
-                          <li key={hotspot.id}>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedHotspotId(hotspot.id)}
-                              className="group w-full py-2.5 text-left transition-colors hover:bg-[#FAFAF7]"
-                            >
-                              <div className="flex items-baseline justify-between gap-2">
-                                <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-semibold text-[#18181B]">
-                                  <span
-                                    className="h-2 w-2 shrink-0 rounded-full"
-                                    style={{ backgroundColor: intensity.dotColor }}
-                                  />
-                                  <span className="truncate group-hover:underline">
-                                    {hotspot.zoneHint ?? nearest.commune.name}
+                  {propagationRows.length === 0 ? (
+                    <div className="mt-3 border-t border-[#ECEBE6] pt-3">
+                      <p className="text-xs text-[#52525B]">
+                        {hotspotsLoading && !isSimulation
+                          ? "Consultando satélite VIIRS..."
+                          : liveHotspotsStatus === "ok"
+                          ? "Sin focos activos detectados en La Araucanía (48h)."
+                          : liveStatusMessage ?? "Sin focos visibles."}
+                      </p>
+                      {!isSimulation && !hotspotsLoading && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSimulation(true)}
+                          className="mt-2.5 rounded-md border border-[#18181B] bg-[#18181B] px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-[#27272A]"
+                        >
+                          Activar Simulación (24 focos)
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <ul className="mt-2.5 divide-y divide-[#ECEBE6]">
+                      {propagationRows.map(
+                        ({
+                          hotspot,
+                          nearest,
+                          distFromUser,
+                          bearingShort,
+                          topImpact,
+                        }) => {
+                          const intensity = describeIntensity(
+                            hotspot.frp,
+                            hotspot.confidence
+                          );
+
+                          return (
+                            <li key={hotspot.id}>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedHotspotId(hotspot.id)}
+                                className="group w-full py-2.5 text-left transition-colors hover:bg-[#FAFAF7]"
+                              >
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <span className="flex min-w-0 items-center gap-2 text-[12.5px] font-semibold text-[#18181B]">
+                                    <span
+                                      className="h-2 w-2 shrink-0 rounded-full"
+                                      style={{ backgroundColor: intensity.dotColor }}
+                                    />
+                                    <span className="truncate group-hover:underline">
+                                      {hotspot.zoneHint ?? nearest.commune.name}
+                                    </span>
                                   </span>
-                                </span>
-                                <span
-                                  className={`shrink-0 text-[11.5px] font-semibold ${intensity.textColor}`}
-                                >
-                                  {intensity.label}
-                                </span>
-                              </div>
-                              <div className="mt-0.5 pl-4 text-[11px] text-[#6B6B68] tabular-nums">
-                                Humo al {bearingToCardinal(model.downwindDeg)} · {etaText} · a{" "}
-                                {formatNumberCL(distFromUser, 1)} km
-                              </div>
-                            </button>
-                          </li>
-                        );
-                      })}
-                  </ul>
-                )}
-              </section>
+                                </div>
+
+                                {/* Compact monospace telemetry — distance shown ONCE, zero repetition */}
+                                <div className="mt-0.5 pl-4 font-mono text-[11px] text-[#6B6B68] tabular-nums">
+                                  a {formatNumberCL(distFromUser, 1)} km {bearingShort} ·{" "}
+                                  {formatNumberCL(hotspot.frp, 0)} MW ·{" "}
+                                  <span className={`font-medium ${intensity.textColor}`}>
+                                    {intensity.label}
+                                  </span>
+                                </div>
+
+                                {/* Brief impact indicator ONLY when a real locality is threatened */}
+                                {topImpact && (
+                                  <div
+                                    className={`mt-1 pl-4 font-mono text-[10px] font-medium tabular-nums ${
+                                      topImpact.exposure === "direct"
+                                        ? "text-[#C93B2B]"
+                                        : "text-[#71717A]"
+                                    }`}
+                                  >
+                                    {topImpact.exposure === "direct"
+                                      ? `Interfaz urbana (${topImpact.locality.name}) · ${formatEtaEs(
+                                          topImpact.frontEtaMinutes
+                                        )}`
+                                      : `Humo en ${formatEtaEs(topImpact.smokeEtaMinutes)} (${
+                                          topImpact.locality.name
+                                        })`}
+                                  </div>
+                                )}
+                              </button>
+                            </li>
+                          );
+                        }
+                      )}
+                    </ul>
+                  )}
+                </section>
+
+                {/* Subtle bottom scroll fade so last item never cuts sharply against Filters */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#FFFFFF] via-[#FFFFFF]/80 to-transparent"
+                />
+              </div>
             )}
 
             {/* Inline Filters + Cartographic Legend */}

@@ -3,7 +3,7 @@
 @theme inline {
   --font-sans: var(--font-sans-ui), "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: var(--font-display-ui), "Archivo", "Inter", ui-sans-serif, sans-serif;
-  --font-mono: var(--font-sans-ui), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-tech), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
@@ -16,7 +16,6 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Crisp Swiss Display Headings */
 .font-display {
   font-family: var(--font-display-ui), "Archivo", "Inter", sans-serif;
 }
@@ -32,26 +31,9 @@ body {
   filter: grayscale(0.88) brightness(1.04) contrast(0.95) sepia(0.06);
 }
 
-.leaflet-control-zoom {
-  border: 1px solid #d6d5ce !important;
-  border-radius: 6px !important;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.08) !important;
-}
-
-.leaflet-control-zoom a {
-  background-color: #ffffff !important;
-  color: #18181b !important;
-  width: 32px !important;
-  height: 32px !important;
-  line-height: 32px !important;
-  font-size: 15px !important;
-  font-weight: 500 !important;
-  border-bottom-color: #e4e3dd !important;
-}
-
-.leaflet-control-zoom a:hover {
-  background-color: #f4f3ee !important;
+/* Subtle attenuation on Satellite tile pane so fire, smoke, wind and labels stand out immediately */
+.vigia-map-satellite .leaflet-tile-pane {
+  filter: saturate(0.75) brightness(0.86) contrast(1.04);
 }
 
 .leaflet-control-attribution {
@@ -82,54 +64,86 @@ body {
   border: none !important;
 }
 
-/* Swiss Cartographic Urban Label (matching Image 2 clean sans-serif uppercase) */
+/* High-Contrast Cartographic City Micro-Labels (always rendered above smoke pane) */
 .vigia-urban-label {
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
+  gap: 1px;
   white-space: nowrap;
   transform: translate(-50%, -50%);
   pointer-events: auto;
   cursor: pointer;
 }
 
+.vigia-urban-pill-sat {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(9, 9, 11, 0.76);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.vigia-urban-pill-sat-direct {
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.vigia-urban-pill-light {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5px 6px;
+  border-radius: 3px;
+  background: rgba(250, 250, 247, 0.9);
+  color: #18181b;
+  border: 1px solid rgba(214, 213, 206, 0.92);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+}
+
+.vigia-urban-pill-light-direct {
+  border-color: rgba(201, 59, 43, 0.55);
+}
+
 .vigia-urban-label-name {
-  font-family: var(--font-display-ui), "Archivo", "Inter", sans-serif;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-family: var(--font-sans-ui), "Inter", sans-serif;
+  font-size: 10px;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .vigia-urban-label-sub {
-  font-family: var(--font-sans-ui), "Inter", sans-serif;
+  font-family: var(--font-mono-tech), "JetBrains Mono", monospace;
   font-size: 8.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-weight: 500;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
-.vigia-urban-sat .vigia-urban-label-name {
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.88), 0 0 8px rgba(0, 0, 0, 0.65);
+.vigia-urban-sub-sat {
+  color: #d4d4d8;
 }
 
-.vigia-urban-sat .vigia-urban-label-sub {
-  color: #f4f4f5;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+.vigia-urban-sub-sat-direct {
+  color: #fca5a5;
 }
 
-.vigia-urban-light .vigia-urban-label-name {
-  color: #18181b;
-  text-shadow: 0 0 4px rgba(250, 250, 247, 0.96), 0 0 8px rgba(250, 250, 247, 0.92);
+.vigia-urban-sub-light {
+  color: #52525b;
 }
 
-.vigia-urban-light .vigia-urban-label-sub {
-  color: #b91c1c;
-  text-shadow: 0 0 4px rgba(250, 250, 247, 0.96);
+.vigia-urban-sub-light-direct {
+  color: #c93b2b;
 }
 
 /* Minimal Hairline Timeline Range Slider */

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Navigation, Pause, Play } from "lucide-react";
+import { HelpCircle, Loader2, Navigation, Pause, Play } from "lucide-react";
 import { COMMUNES } from "@/lib/communes";
 import {
   bearingToShortCardinal,
+  calculateBearingDeg,
   calculateDistanceKm,
   describeIntensity,
   findNearestCommune,
@@ -74,11 +75,15 @@ export function MobileBottomSheet({
   onToggleUrbanZones,
 }: MobileBottomSheetProps) {
   const [expanded, setExpanded] = useState(false);
+  const [show30Info, setShow30Info] = useState(false);
 
   const sorted = [...hotspots]
     .map((h) => ({
       hotspot: h,
       distanceKm: calculateDistanceKm(location.lat, location.lon, h.lat, h.lon),
+      bearingShort: bearingToShortCardinal(
+        calculateBearingDeg(location.lat, location.lon, h.lat, h.lon)
+      ),
     }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
 
@@ -112,24 +117,46 @@ export function MobileBottomSheet({
             <span className="h-1 w-9 rounded-full bg-[#D6D5CE]" />
           </button>
 
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className={`font-display inline-block rounded-xs px-2 py-0.5 text-[10px] font-semibold tracking-[0.04em] uppercase ${badgeClass}`}
+              >
+                {riskLevel}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShow30Info((v) => !v)}
+                aria-label="Regla 30-30-30"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#71717A] hover:text-[#18181B]"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="font-mono text-[10.5px] text-[#6B6B68]"
+            >
+              {location.label}
+            </button>
+          </div>
+
+          {show30Info && (
+            <div className="mt-1.5 rounded-sm border border-[#E4E3DD] bg-[#FAFAF7] px-2.5 py-1.5 font-mono text-[10px] text-[#52525B] tabular-nums">
+              Umbrales 30-30-30: Temp ≥ 30°C · HR ≤ 30% · Viento ≥ 30 km/h
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
             className="w-full text-left"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className={`inline-block rounded-xs px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.04em] uppercase ${badgeClass}`}
-              >
-                {riskLevel}
-              </span>
-              <span className="font-mono text-[10.5px] text-[#6B6B68]">
-                {location.label}
-              </span>
-            </div>
-
             {weather && (
-              <div className="mt-1.5 font-mono text-[17px] font-bold tracking-tight text-[#18181B] tabular-nums">
+              <div className="mt-1.5 font-mono text-[16px] font-bold tracking-tight text-[#18181B] tabular-nums">
                 {formatNumberCL(weather.temperature, 0)}°{" "}
                 <span className="text-[#C4C3BC]">·</span> {weather.humidity}%{" "}
                 <span className="text-[#C4C3BC]">·</span>{" "}
@@ -138,9 +165,12 @@ export function MobileBottomSheet({
               </div>
             )}
 
-            <div className="mt-0.5 truncate text-[11.5px] text-[#6B6B68] tabular-nums">
+            <div className="mt-0.5 truncate font-mono text-[11px] text-[#6B6B68] tabular-nums">
               {highlightHotspot && highlightNearest
-                ? `${highlightNearest.commune.name} · Intensidad ${
+                ? `${highlightNearest.commune.name} · ${formatNumberCL(
+                    highlightHotspot.frp,
+                    0
+                  )} MW · ${
                     describeIntensity(highlightHotspot.frp, highlightHotspot.confidence).label
                   } · ${formatRelativeTimeEs(highlightHotspot.timestamp)}`
                 : "Sin focos activos en las últimas 48 horas"}
@@ -235,7 +265,7 @@ export function MobileBottomSheet({
                   </p>
                 ) : (
                   <ul className="mt-2 divide-y divide-[#ECEBE6]">
-                    {sorted.slice(0, 6).map(({ hotspot, distanceKm }) => {
+                    {sorted.slice(0, 6).map(({ hotspot, distanceKm, bearingShort }) => {
                       const intensity = describeIntensity(
                         hotspot.frp,
                         hotspot.confidence
@@ -259,13 +289,11 @@ export function MobileBottomSheet({
                                 </span>
                               </div>
                               <div className="mt-0.5 pl-3.5 font-mono text-[10.5px] text-[#6B6B68] tabular-nums">
-                                {formatNumberCL(distanceKm, 1)} km ·{" "}
-                                {formatRelativeTimeEs(hotspot.timestamp)}
+                                a {formatNumberCL(distanceKm, 1)} km {bearingShort} ·{" "}
+                                {formatNumberCL(hotspot.frp, 0)} MW ·{" "}
+                                <span className={intensity.textColor}>{intensity.label}</span>
                               </div>
                             </div>
-                            <span className={`shrink-0 text-xs font-semibold ${intensity.textColor}`}>
-                              {intensity.label}
-                            </span>
                           </button>
                         </li>
                       );

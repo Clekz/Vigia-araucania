@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, HelpCircle } from "lucide-react";
 import { bearingToShortCardinal, formatNumberCL } from "@/lib/geo";
 import type { RiskLevel, WeatherData } from "@/lib/types";
 
@@ -36,14 +37,35 @@ function getRiskStyle(risk: RiskLevel): { badge: string; showIcon: boolean } {
 }
 
 /**
- * Flat Swiss-editorial meteorological block (matching Image 1 & 2):
- * One crisp monospaced line for Temp · HR · Wind + single status badge. Zero redundancy.
+ * Clean Swiss-editorial meteorological block:
+ * Single telemetry line + status pill + discreet (?) tooltip/popover explaining 30-30-30 thresholds.
  */
 export function Factor30Card({
   weather,
   weatherLoading,
   gpsError,
 }: Factor30CardProps) {
+  const [infoOpen, setInfoOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!infoOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setInfoOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setInfoOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [infoOpen]);
+
   return (
     <section className="border-b border-[#E4E3DD] px-4 py-3.5">
       <div className="font-display text-[10.5px] font-semibold tracking-[0.06em] text-[#6B6B68] uppercase">
@@ -57,9 +79,9 @@ export function Factor30Card({
         </div>
       ) : weather ? (
         <>
-          {/* Single crisp boxed telemetry strip (Image 2 exact typography) */}
+          {/* Single crisp boxed telemetry strip */}
           <div className="mt-2.5 flex items-center justify-between rounded-md border border-[#D6D5CE] bg-[#FAFAF7] px-3 py-2">
-            <div className="flex items-baseline gap-2 font-display text-[15px] font-semibold tracking-[-0.015em] text-[#18181B] tabular-nums">
+            <div className="flex items-baseline gap-2 font-mono text-[13.5px] font-semibold tracking-tight text-[#18181B] tabular-nums">
               <span className={weather.factor30.tempExceeded ? "text-[#C93B2B]" : ""}>
                 {formatNumberCL(weather.temperature, 0)}°C
               </span>
@@ -74,7 +96,6 @@ export function Factor30Card({
               </span>
             </div>
 
-            {/* Rotated arrow showing downwind advance vector */}
             <span
               title={`Propagación hacia ${weather.downwindDirection}° ${bearingToShortCardinal(
                 weather.downwindDirection
@@ -99,8 +120,8 @@ export function Factor30Card({
             </span>
           </div>
 
-          {/* Status Pill + Threshold Spec */}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {/* Status Pill + Discreet (?) Threshold Info Popover */}
+          <div className="mt-2.5 flex items-center gap-1.5">
             {(() => {
               const st = getRiskStyle(weather.factor30.riskLevel);
               return (
@@ -113,21 +134,74 @@ export function Factor30Card({
               );
             })()}
 
-            <span className="text-[11px] text-[#6B6B68] tabular-nums">
-              <span className={weather.factor30.tempExceeded ? "font-semibold text-[#C93B2B]" : ""}>
-                Temp ≥ 30°C
-              </span>{" "}
-              |{" "}
-              <span
-                className={weather.factor30.humidityExceeded ? "font-semibold text-[#C93B2B]" : ""}
+            <div
+              ref={popoverRef}
+              className="relative inline-flex items-center"
+              onMouseEnter={() => setInfoOpen(true)}
+              onMouseLeave={() => setInfoOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => setInfoOpen((v) => !v)}
+                aria-expanded={infoOpen}
+                aria-label="Explicación de los umbrales 30-30-30"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#71717A] transition-colors hover:bg-[#F4F3EE] hover:text-[#18181B]"
               >
-                Humedad ≤ 30%
-              </span>{" "}
-              |{" "}
-              <span className={weather.factor30.windExceeded ? "font-semibold text-[#C93B2B]" : ""}>
-                Viento ≥ 30 km/h
-              </span>
-            </span>
+                <HelpCircle className="h-3.5 w-3.5" />
+              </button>
+
+              {infoOpen && (
+                <div
+                  role="tooltip"
+                  className="absolute top-full left-0 z-40 mt-1.5 w-60 rounded-md border border-[#D6D5CE] bg-[#FFFFFF] p-2.5 text-[11px] text-[#3F3F46] shadow-md"
+                >
+                  <div className="font-display text-[10px] font-semibold tracking-[0.05em] text-[#18181B] uppercase">
+                    Regla operacional 30-30-30
+                  </div>
+                  <p className="mt-1 leading-snug text-[#52525B]">
+                    El riesgo extremo de propagación se activa al coincidir tres umbrales:
+                  </p>
+                  <ul className="mt-1.5 space-y-1 font-mono text-[10.5px] tabular-nums">
+                    <li className="flex items-center justify-between">
+                      <span>Temperatura ≥ 30 °C</span>
+                      <span
+                        className={
+                          weather.factor30.tempExceeded
+                            ? "font-semibold text-[#C93B2B]"
+                            : "text-[#71717A]"
+                        }
+                      >
+                        {formatNumberCL(weather.temperature, 0)}°C
+                      </span>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span>Humedad ≤ 30%</span>
+                      <span
+                        className={
+                          weather.factor30.humidityExceeded
+                            ? "font-semibold text-[#C93B2B]"
+                            : "text-[#71717A]"
+                        }
+                      >
+                        {weather.humidity}%
+                      </span>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span>Viento ≥ 30 km/h</span>
+                      <span
+                        className={
+                          weather.factor30.windExceeded
+                            ? "font-semibold text-[#C93B2B]"
+                            : "text-[#71717A]"
+                        }
+                      >
+                        {formatNumberCL(weather.windSpeed, 0)} km/h
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
           </div>
         </>
       ) : (

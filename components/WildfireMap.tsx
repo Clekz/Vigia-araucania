@@ -50,14 +50,13 @@ export interface WildfireMapProps {
   onViewportCenterChange?: (lat: number, lon: number) => void;
 }
 
-const BASE_LAYERS: Record<
-  BaseLayerId,
-  { url: string; overlayUrl?: string; attribution: string }
-> = {
+/**
+ * Satellite mode uses clean Esri World Imagery ONLY (no Esri text overlay) so provider
+ * labels never collide with our high-contrast cartographic city micro-labels.
+ */
+const BASE_LAYERS: Record<BaseLayerId, { url: string; attribution: string }> = {
   satellite: {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    overlayUrl:
-      "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
     attribution:
       '&copy; <a href="https://www.esri.com/">Esri</a> · Maxar, Earthstar Geographics',
   },
@@ -75,16 +74,15 @@ interface SpreadEntry {
 interface SpriteBank {
   satSmoke: HTMLCanvasElement;
   mapSmoke: HTMLCanvasElement;
-  ember: HTMLCanvasElement;
-  compactFire: HTMLCanvasElement;
+  coreCrimson: HTMLCanvasElement;
+  coreAmber: HTMLCanvasElement;
 }
 
 let cachedSprites: SpriteBank | null = null;
 
 /**
- * Pre-renders volumetric multi-lobed smoke clouds & incandescent spark bitmaps ONCE
- * into offscreen canvases. Drawing with drawImage() is ~40x faster than allocating
- * thousands of Canvas radial gradients + shadowBlur per frame.
+ * Pre-renders translucent volumetric smoke puffs and exact satellite FRP thermal nuclei
+ * ONCE into offscreen bitmaps for lag-free GPU drawImage() blitting.
  */
 function getSpriteBank(): SpriteBank {
   if (cachedSprites) return cachedSprites;
@@ -97,7 +95,6 @@ function getSpriteBank(): SpriteBank {
     const ctx = c.getContext("2d");
     if (!ctx) return c;
 
-    // 5 organic overlapping cloud lobes pre-baked with shadowed underside & lit crest
     const lobes = [
       { dx: -14, dy: -6, r: 34 },
       { dx: 12, dy: -10, r: 32 },
@@ -105,11 +102,9 @@ function getSpriteBank(): SpriteBank {
       { dx: -16, dy: 12, r: 28 },
       { dx: 18, dy: 8, r: 26 },
     ];
-
     const cx = size / 2;
     const cy = size / 2;
 
-    // Shadowed underside pass
     for (const l of lobes) {
       const sx = cx + l.dx + 4;
       const sy = cy + l.dy + 6;
@@ -129,7 +124,6 @@ function getSpriteBank(): SpriteBank {
       ctx.fill();
     }
 
-    // Sunlit volumetric top crest pass
     for (const l of lobes) {
       const hx = cx + l.dx - 3;
       const hy = cy + l.dy - 4;
@@ -152,40 +146,29 @@ function getSpriteBank(): SpriteBank {
     return c;
   };
 
-  const makeEmber = (): HTMLCanvasElement => {
-    const size = 24;
+  const makeThermalCore = (crimson: boolean): HTMLCanvasElement => {
+    const size = 32;
     const c = document.createElement("canvas");
     c.width = size;
     c.height = size;
     const ctx = c.getContext("2d");
     if (!ctx) return c;
-    const g = ctx.createRadialGradient(12, 12, 0.5, 12, 12, 11);
-    g.addColorStop(0, "rgba(254, 249, 195, 1)");
-    g.addColorStop(0.28, "rgba(251, 146, 60, 0.92)");
-    g.addColorStop(0.65, "rgba(220, 38, 38, 0.35)");
-    g.addColorStop(1, "rgba(220, 38, 38, 0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(12, 12, 11, 0, Math.PI * 2);
-    ctx.fill();
-    return c;
-  };
 
-  const makeCompactFire = (): HTMLCanvasElement => {
-    const size = 48;
-    const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext("2d");
-    if (!ctx) return c;
-    const g = ctx.createRadialGradient(24, 24, 1, 24, 24, 22);
-    g.addColorStop(0, "rgba(254, 240, 138, 0.98)");
-    g.addColorStop(0.28, "rgba(249, 115, 22, 0.9)");
-    g.addColorStop(0.62, "rgba(201, 59, 43, 0.45)");
-    g.addColorStop(1, "rgba(201, 59, 43, 0)");
+    const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+    if (crimson) {
+      g.addColorStop(0, "rgba(254, 249, 195, 1)");
+      g.addColorStop(0.24, "rgba(239, 68, 68, 0.95)");
+      g.addColorStop(0.56, "rgba(185, 28, 28, 0.45)");
+      g.addColorStop(1, "rgba(185, 28, 28, 0)");
+    } else {
+      g.addColorStop(0, "rgba(254, 249, 195, 0.98)");
+      g.addColorStop(0.26, "rgba(245, 158, 11, 0.92)");
+      g.addColorStop(0.58, "rgba(217, 119, 6, 0.40)");
+      g.addColorStop(1, "rgba(217, 119, 6, 0)");
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(24, 24, 22, 0, Math.PI * 2);
+    ctx.arc(16, 16, 15, 0, Math.PI * 2);
     ctx.fill();
     return c;
   };
@@ -193,8 +176,8 @@ function getSpriteBank(): SpriteBank {
   cachedSprites = {
     satSmoke: makeVolumetricSmoke(true),
     mapSmoke: makeVolumetricSmoke(false),
-    ember: makeEmber(),
-    compactFire: makeCompactFire(),
+    coreCrimson: makeThermalCore(true),
+    coreAmber: makeThermalCore(false),
   };
   return cachedSprites;
 }
@@ -210,29 +193,50 @@ function escapeHtml(text: string): string {
 function createUrbanLabelIcon(
   locality: Commune,
   subLabel: string | null,
-  isSatellite: boolean
+  isSatellite: boolean,
+  isDirect: boolean
 ): L.DivIcon {
-  const modeClass = isSatellite ? "vigia-urban-sat" : "vigia-urban-light";
+  const pillClass = isSatellite
+    ? `vigia-urban-pill-sat ${isDirect ? "vigia-urban-pill-sat-direct" : ""}`
+    : `vigia-urban-pill-light ${isDirect ? "vigia-urban-pill-light-direct" : ""}`;
+
+  const subClass = isSatellite
+    ? isDirect
+      ? "vigia-urban-sub-sat-direct"
+      : "vigia-urban-sub-sat"
+    : isDirect
+    ? "vigia-urban-sub-light-direct"
+    : "vigia-urban-sub-light";
+
+  // Subtle vertical offset separating Temuco (north) & Padre Las Casas (south) so they never overlap
+  const offsetY =
+    locality.id === "temuco"
+      ? "-14px"
+      : locality.id === "padre-las-casas"
+      ? "16px"
+      : "0px";
+
   return L.divIcon({
     className: "vigia-clean-icon",
     iconSize: [0, 0],
     iconAnchor: [0, 0],
-    html: `<div class="vigia-urban-label ${modeClass}">
-      <span class="vigia-urban-label-name">${escapeHtml(locality.name)}</span>
-      ${
-        subLabel
-          ? `<span class="vigia-urban-label-sub">${escapeHtml(subLabel)}</span>`
-          : ""
-      }
+    html: `<div class="vigia-urban-label" style="margin-top:${offsetY};">
+      <div class="${pillClass}">
+        <span class="vigia-urban-label-name">${escapeHtml(locality.name)}</span>
+        ${
+          subLabel
+            ? `<span class="vigia-urban-label-sub ${subClass}">${escapeHtml(subLabel)}</span>`
+            : ""
+        }
+      </div>
     </div>`,
   });
 }
 
 /**
- * High-performance Canvas 2D Fire, Volumetric Smoke & Wind-Flow Overlay:
- * - Zero shadowBlur in hot loop (uses fast multi-width translucent strokes)
- * - Pre-baked volumetric cloud & ember sprites via GPU drawImage()
- * - Throttled ~20 fps gentle atmospheric drift + instant redraw on pan/zoom
+ * Custom Canvas 2D Fire, Smoke & Wind renderer mounted inside its own Leaflet pane
+ * at z-index 450 — strictly ABOVE tiles (200) & dashed polygons (400), and strictly
+ * BELOW city micro-labels (markerPane: 600) and tooltips (tooltipPane: 650).
  */
 const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
   spreadItems,
@@ -253,17 +257,21 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    const container = map.getContainer();
+    const paneName = "vigiaAtmospherePane";
+    let pane = map.getPane(paneName);
+    if (!pane) {
+      pane = map.createPane(paneName);
+      pane.style.zIndex = "450";
+      pane.style.pointerEvents = "none";
+    }
+
     const canvas = document.createElement("canvas");
     canvas.style.position = "absolute";
     canvas.style.top = "0";
     canvas.style.left = "0";
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
     canvas.style.pointerEvents = "none";
-    canvas.style.zIndex = "415";
     canvas.style.transition = "opacity 110ms ease-out";
-    container.appendChild(canvas);
+    pane.appendChild(canvas);
     canvasRef.current = canvas;
 
     const onZoomAnim = () => {
@@ -306,7 +314,6 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
       if (!canvas) return;
 
       const size = map.getSize();
-      // Cap DPR at 1.5 for soft atmospheric layers -> halves GPU fill-rate with identical crispness
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const targetW = Math.max(1, Math.round(size.x * dpr));
       const targetH = Math.max(1, Math.round(size.y * dpr));
@@ -314,7 +321,13 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
+        canvas.style.width = `${size.x}px`;
+        canvas.style.height = `${size.y}px`;
       }
+
+      // Lock canvas origin to current viewport top-left inside Leaflet's map pane
+      const topLeft = map.containerPointToLayerPoint([0, 0]);
+      L.DomUtil.setPosition(canvas, topLeft);
 
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
@@ -326,24 +339,16 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
       const t = timeMs * 0.001;
       const zoom = map.getZoom();
 
-      // 1. CURVED WIND FLOW STREAMLINES (ambient directional flow arrows)
+      // 1. HIGH-CONTRAST WIND STREAMLINES (adaptive for Satellite vs Light Map)
       if (showWindFlow && windSpeed >= 2) {
         const spacing = zoom >= 11 ? 98 : 114;
         const speedNorm = Math.min(1.6, Math.max(0.45, windSpeed / 26));
-        const streamLen = 36 + speedNorm * 22;
+        const streamLen = 38 + speedNorm * 22;
 
         ctx.save();
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.strokeStyle = isSatellite
-          ? "rgba(255, 255, 255, 0.36)"
-          : "rgba(82, 82, 91, 0.28)";
-        ctx.fillStyle = isSatellite
-          ? "rgba(255, 255, 255, 0.44)"
-          : "rgba(82, 82, 91, 0.34)";
-        ctx.lineWidth = isSatellite ? 1.15 : 1.0;
 
-        const topLeft = map.containerPointToLayerPoint([0, 0]);
         const offsetX = ((-topLeft.x % spacing) + spacing) % spacing;
         const offsetY = ((-topLeft.y % spacing) + spacing) % spacing;
 
@@ -367,15 +372,38 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
             const ey = sy + dyWind * streamLen;
 
             const fade = Math.sin(phase * Math.PI);
-            ctx.globalAlpha = 0.24 + fade * 0.72;
+            const alpha = 0.35 + fade * 0.65;
+            const tipAngle = Math.atan2(ey - midY, ex - midX);
+            const headLen = 5.4;
+
+            if (isSatellite) {
+              // Subtle dark contrast casing so white streamlines pop over forest & light smoke
+              ctx.globalAlpha = alpha * 0.42;
+              ctx.strokeStyle = "#09090B";
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.moveTo(sx, sy);
+              ctx.quadraticCurveTo(midX, midY, ex, ey);
+              ctx.stroke();
+
+              // Crisp translucent white vector line + arrowhead
+              ctx.globalAlpha = alpha;
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+              ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+              ctx.lineWidth = 1.3;
+            } else {
+              // Crisp slate-gray vector line + arrowhead for Light Map
+              ctx.globalAlpha = alpha;
+              ctx.strokeStyle = "rgba(51, 65, 85, 0.55)";
+              ctx.fillStyle = "rgba(51, 65, 85, 0.62)";
+              ctx.lineWidth = 1.25;
+            }
 
             ctx.beginPath();
             ctx.moveTo(sx, sy);
             ctx.quadraticCurveTo(midX, midY, ex, ey);
             ctx.stroke();
 
-            const tipAngle = Math.atan2(ey - midY, ex - midX);
-            const headLen = 5;
             ctx.beginPath();
             ctx.moveTo(ex, ey);
             ctx.lineTo(
@@ -404,7 +432,6 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
         const tipPt = map.latLngToContainerPoint(tipCoord);
         const plumePx = Math.hypot(tipPt.x - centerPt.x, tipPt.y - centerPt.y);
 
-        // Frustum cull offscreen hotspots early
         const margin = plumePx + 120;
         if (
           centerPt.x < -margin ||
@@ -444,7 +471,7 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
         });
       }
 
-      // LAYER A: DIRECTIONAL DISPERSION PLUME ENVELOPE
+      // LAYER A: SOFT TRANSLUCENT DIRECTIONAL DISPERSION ENVELOPE
       if (showSmoke) {
         ctx.save();
         for (const item of projected) {
@@ -480,13 +507,13 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
         ctx.restore();
       }
 
-      // LAYER B: CHARRED BURN SCARS + ZERO-BLUR MULTI-PASS INCANDESCENT FIRE FRONTS
+      // LAYER B: ORGANIC PERIMETERS WITH DARK CRIMSON FILL + CRISP THIN ACTIVE FRONT BORDER
       for (const item of projected) {
-        const { hotspot, centerPt, pixelSpan, perimeterPts, frontArcPts } = item;
+        const { hotspot, pixelSpan, perimeterPts, frontArcPts } = item;
         const isSelected = hotspot.id === selectedHotspotId;
-        const flicker = 0.9 + 0.1 * Math.sin(t * 3.8 + hotspot.lon * 90);
 
         if (pixelSpan >= 6 && perimeterPts.length > 3) {
+          // 1) Semi-transparent dark crimson interior thermal fill (rgba(153, 27, 27, 0.24))
           ctx.save();
           ctx.beginPath();
           ctx.moveTo(perimeterPts[0]!.x, perimeterPts[0]!.y);
@@ -495,71 +522,49 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
           }
           ctx.closePath();
 
-          if (isSatellite) {
-            ctx.fillStyle = isSelected
-              ? "rgba(68, 28, 18, 0.66)"
-              : "rgba(62, 26, 18, 0.54)";
-            ctx.strokeStyle = "rgba(185, 48, 30, 0.58)";
-          } else {
-            ctx.fillStyle = isSelected
-              ? "rgba(185, 28, 28, 0.28)"
-              : "rgba(185, 28, 28, 0.18)";
-            ctx.strokeStyle = "rgba(185, 28, 28, 0.58)";
-          }
-          ctx.lineWidth = isSelected ? 1.5 : 1;
+          ctx.fillStyle = isSelected
+            ? "rgba(153, 27, 27, 0.34)"
+            : "rgba(153, 27, 27, 0.24)";
           ctx.fill();
+
+          // Subtle perimeter contour around the back/cooled flanks
+          ctx.strokeStyle = isSatellite
+            ? "rgba(220, 38, 38, 0.45)"
+            : "rgba(153, 27, 27, 0.42)";
+          ctx.lineWidth = 1;
           ctx.stroke();
           ctx.restore();
 
-          // 4-pass glow using translucent widths (ZERO shadowBlur -> 30x faster!)
+          // 2) Crisp thin active fire-front line (~1.5–2px #DC2626 / #EF4444, no chunky orange)
           ctx.save();
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
           for (const arc of frontArcPts) {
             if (arc.length < 2) continue;
 
-            const traceArc = () => {
-              ctx.beginPath();
-              ctx.moveTo(arc[0]!.x, arc[0]!.y);
-              for (let i = 1; i < arc.length; i++) {
-                ctx.lineTo(arc[i]!.x, arc[i]!.y);
-              }
-            };
+            ctx.beginPath();
+            ctx.moveTo(arc[0]!.x, arc[0]!.y);
+            for (let i = 1; i < arc.length; i++) {
+              ctx.lineTo(arc[i]!.x, arc[i]!.y);
+            }
 
-            traceArc();
-            ctx.strokeStyle = `rgba(220, 38, 38, ${(0.24 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 11.5 : 9.2;
+            // Soft narrow thermal aura
+            ctx.strokeStyle = isSelected
+              ? "rgba(239, 68, 68, 0.34)"
+              : "rgba(220, 38, 38, 0.22)";
+            ctx.lineWidth = isSelected ? 5.0 : 4.0;
             ctx.stroke();
 
-            ctx.strokeStyle = `rgba(239, 68, 68, ${(0.58 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 6.2 : 4.8;
+            // Primary crisp active front line
+            ctx.strokeStyle = isSelected ? "#EF4444" : "#DC2626";
+            ctx.lineWidth = isSelected ? 2.1 : 1.65;
             ctx.stroke();
-
-            ctx.strokeStyle = `rgba(249, 115, 22, ${(0.95 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 3.0 : 2.3;
-            ctx.stroke();
-
-            ctx.setLineDash([4, 3, 2, 4]);
-            ctx.strokeStyle = `rgba(254, 240, 138, ${(0.92 * flicker).toFixed(2)})`;
-            ctx.lineWidth = isSelected ? 1.35 : 1.05;
-            ctx.stroke();
-            ctx.setLineDash([]);
           }
           ctx.restore();
-        } else {
-          // Fast pre-baked glowing thermal sprite when zoomed far out
-          const drawSize = hotspot.frp >= 80 ? 30 : hotspot.frp >= 35 ? 23 : 17;
-          ctx.drawImage(
-            sprites.compactFire,
-            centerPt.x - drawSize / 2,
-            centerPt.y - drawSize / 2,
-            drawSize,
-            drawSize
-          );
         }
       }
 
-      // LAYER C: GPU-ACCELERATED PRE-BAKED VOLUMETRIC SMOKE CLOUDS + SHEAR WISPS
+      // LAYER C: GPU-ACCELERATED TRANSLUCENT VOLUMETRIC SMOKE CLOUDS
       if (showSmoke) {
         ctx.save();
         for (const item of projected) {
@@ -574,9 +579,12 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
           const seed = Math.abs(Math.sin(hotspot.lat * 197.3 + hotspot.lon * 83.7));
           const mainArc = frontArcPts[0];
 
-          const origins: Array<{ x: number; y: number; lateralBias: number; weight: number }> = [
-            { x: centerPt.x, y: centerPt.y, lateralBias: 0, weight: 1.0 },
-          ];
+          const origins: Array<{
+            x: number;
+            y: number;
+            lateralBias: number;
+            weight: number;
+          }> = [{ x: centerPt.x, y: centerPt.y, lateralBias: 0, weight: 1.0 }];
 
           if (mainArc && mainArc.length >= 6 && hotspot.frp >= 22) {
             const pLeft = mainArc[Math.floor(mainArc.length * 0.25)]!;
@@ -591,7 +599,6 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
 
           const vx = tipPt.x - centerPt.x;
           const vy = tipPt.y - centerPt.y;
-          // Pre-baked 5-lobe cloud sprite needs only 7-9 blits per strand for rich volumetric texture!
           const stampsPerStrand = hotspot.frp >= 35 ? 8 : 6;
 
           for (let sIdx = 0; sIdx < origins.length; sIdx++) {
@@ -620,7 +627,10 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
 
               const envelope =
                 Math.sin(Math.min(1, u) * Math.PI * 0.88 + 0.2) * (1 - u * 0.42);
-              ctx.globalAlpha = Math.min(0.62, envelope * intensityScale * src.weight * 0.72);
+              ctx.globalAlpha = Math.min(
+                0.62,
+                envelope * intensityScale * src.weight * 0.72
+              );
 
               ctx.drawImage(
                 smokeSprite,
@@ -631,11 +641,10 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
               );
             }
 
-            // Delicate wind-sheared wisp filament along each strand
             if (plumePx >= 42) {
               ctx.globalAlpha = isSatellite ? 0.15 : 0.11;
               ctx.strokeStyle = isSatellite ? "#F8FAFC" : "#475569";
-              ctx.lineWidth = Math.max(1.4, Math.min(4, plumePx * 0.02));
+              ctx.lineWidth = Math.max(1.3, Math.min(3.5, plumePx * 0.018));
               ctx.lineCap = "round";
               ctx.beginPath();
               for (let k = 0; k <= 6; k++) {
@@ -656,33 +665,55 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
         ctx.restore();
       }
 
-      // LAYER D: PRE-BAKED GLOWING EMBERS + ARCHITECTURAL SELECTION RETICLE
+      // LAYER D: EXACT SATELLITE FRP HEAT CORES (glowing inside the organic perimeter)
       for (const item of projected) {
         const { hotspot, centerPt, pixelSpan, emberPts } = item;
         const isSelected = hotspot.id === selectedHotspotId;
+        const isHighIntensity = hotspot.frp >= 35 || hotspot.confidence === "high";
+        const coreSprite = isHighIntensity ? sprites.coreCrimson : sprites.coreAmber;
 
-        if (pixelSpan >= 6) {
-          const emberSize = hotspot.frp >= 60 ? 11 : 8.5;
+        // 1) Exact NASA VIIRS point coordinate nucleus (distinguishes satellite point from polygon)
+        const mainCoreSize =
+          hotspot.frp >= 85 ? 20 : hotspot.frp >= 35 ? 16 : 13;
+        ctx.globalAlpha = 0.96;
+        ctx.drawImage(
+          coreSprite,
+          centerPt.x - mainCoreSize / 2,
+          centerPt.y - mainCoreSize / 2,
+          mainCoreSize,
+          mainCoreSize
+        );
+
+        // Crisp center pinpoint marker
+        ctx.fillStyle = isHighIntensity ? "#FEF08A" : "#FDE68A";
+        ctx.beginPath();
+        ctx.arc(centerPt.x, centerPt.y, isSelected ? 2.6 : 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2) Secondary sub-pixel thermal points glowing softly inside the scar when zoomed in
+        if (pixelSpan >= 10) {
+          const subSize = hotspot.frp >= 60 ? 11 : 8.5;
           for (let i = 0; i < emberPts.length; i++) {
             const ep = emberPts[i]!;
-            ctx.globalAlpha = 0.72 + 0.28 * Math.sin(t * 3 + i * 2.1);
+            ctx.globalAlpha = 0.65 + 0.25 * Math.sin(t * 2.8 + i * 2.1);
             ctx.drawImage(
-              sprites.ember,
-              ep.x - emberSize / 2,
-              ep.y - emberSize / 2,
-              emberSize,
-              emberSize
+              coreSprite,
+              ep.x - subSize / 2,
+              ep.y - subSize / 2,
+              subSize,
+              subSize
             );
           }
           ctx.globalAlpha = 1;
         }
 
+        // Crisp architectural target reticle when selected
         if (isSelected) {
-          const box = Math.max(16, Math.min(34, pixelSpan * 0.62));
+          const box = Math.max(15, Math.min(34, pixelSpan * 0.58));
           const corner = 6;
           ctx.save();
           ctx.strokeStyle = isSatellite ? "#FFFFFF" : "#18181B";
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 1.5;
           const x0 = centerPt.x - box;
           const x1 = centerPt.x + box;
           const y0 = centerPt.y - box;
@@ -711,7 +742,6 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
 
     const tick = (nowMs: number) => {
       if (isDisposed) return;
-      // Immediate frame on pan/zoom; throttled to ~20 fps (50 ms) during gentle idle drift
       if (dirtyImmediate || nowMs - lastRenderMs >= 50) {
         dirtyImmediate = false;
         lastRenderMs = nowMs;
@@ -745,7 +775,6 @@ const FireAtmosphereCanvas = memo(function FireAtmosphereCanvas({
   return null;
 });
 
-/** Syncs camera flyTo & computes dynamic kilometric scale bar */
 function MapControllers({
   location,
   selectedHotspot,
@@ -803,7 +832,6 @@ function MapControllers({
   return null;
 }
 
-/** Custom flat architectural top-right controls with click propagation cleanly disabled */
 function MapTopRightControls({
   baseLayer,
   onChangeBaseLayer,
@@ -954,7 +982,8 @@ export default function WildfireMap({
     }));
   }, [showUrbanZones, impactedCities, location.id]);
 
-  const ambientCityLabels = useMemo(() => {
+  // Ambient primary communes: clean high-contrast labels on Satellite (no Esri overlay collision)
+  const ambientCommunes = useMemo(() => {
     const shownIds = new Set(urbanPolygons.map((u) => u.locality.id));
     return COMMUNES.filter((c) => !shownIds.has(c.id));
   }, [urbanPolygons]);
@@ -962,7 +991,7 @@ export default function WildfireMap({
   return (
     <div
       className={`relative h-full w-full ${
-        !isSatellite ? "vigia-map-editorial" : ""
+        isSatellite ? "vigia-map-satellite" : "vigia-map-editorial"
       }`}
     >
       <MapContainer
@@ -978,13 +1007,6 @@ export default function WildfireMap({
           attribution={activeLayer.attribution}
           url={activeLayer.url}
         />
-        {activeLayer.overlayUrl && (
-          <TileLayer
-            key={`overlay-${baseLayer}`}
-            url={activeLayer.overlayUrl}
-            opacity={0.78}
-          />
-        )}
 
         <MapControllers
           location={location}
@@ -1002,15 +1024,15 @@ export default function WildfireMap({
           isSatellite={isSatellite}
         />
 
-        {/* REALISTIC MULTI-SIDED URBAN PERIMETERS */}
+        {/* URBAN PERIMETER POLYGONS + HIGH-CONTRAST MICRO-LABELS (rendered in markerPane z-600 ABOVE smoke) */}
         {urbanPolygons.map(({ locality, impact, coords }) => {
           const isDirect = impact?.exposure === "direct";
           const isSmoke = impact?.exposure === "smoke";
 
           const strokeColor = isSatellite
             ? isDirect
-              ? "#FCA5A5"
-              : "#FFFFFF"
+              ? "#F87171"
+              : "#E4E4E7"
             : isDirect
             ? "#C93B2B"
             : isSmoke
@@ -1026,10 +1048,10 @@ export default function WildfireMap({
             : "#71717A";
 
           const subLabel = isDirect
-            ? `INTERFAZ CRÍTICA · ${formatEtaEs(impact.frontEtaMinutes)}`
+            ? `INTERFAZ · ${formatEtaEs(impact.frontEtaMinutes)}`
             : isSmoke
             ? `HUMO · ${formatEtaEs(impact.smokeEtaMinutes)}`
-            : "(PERÍMETRO URBANO)";
+            : null;
 
           const srcHotspot = impact
             ? hotspotById.get(impact.sourceHotspotId) ?? null
@@ -1042,11 +1064,11 @@ export default function WildfireMap({
                 interactive={Boolean(srcHotspot)}
                 pathOptions={{
                   color: strokeColor,
-                  weight: isDirect ? 1.8 : 1.35,
-                  opacity: isDirect ? 0.92 : 0.78,
+                  weight: isDirect ? 1.6 : 1.2,
+                  opacity: isDirect ? 0.9 : 0.72,
                   dashArray: "4 3",
                   fillColor,
-                  fillOpacity: isDirect ? 0.16 : isSatellite ? 0.14 : 0.08,
+                  fillOpacity: isDirect ? 0.14 : isSatellite ? 0.1 : 0.06,
                 }}
                 eventHandlers={
                   srcHotspot
@@ -1056,7 +1078,8 @@ export default function WildfireMap({
               />
               <Marker
                 position={[locality.lat, locality.lon]}
-                icon={createUrbanLabelIcon(locality, subLabel, isSatellite)}
+                zIndexOffset={isDirect ? 900 : 750}
+                icon={createUrbanLabelIcon(locality, subLabel, isSatellite, isDirect)}
                 eventHandlers={
                   srcHotspot
                     ? { click: () => onSelectHotspot(srcHotspot) }
@@ -1067,26 +1090,36 @@ export default function WildfireMap({
           );
         })}
 
-        {/* Quiet ambient city anchors */}
-        {ambientCityLabels.map((c) => (
-          <CircleMarker
-            key={`ambient-${c.id}`}
-            center={[c.lat, c.lon]}
-            radius={2.6}
-            pathOptions={{
-              color: isSatellite ? "#FFFFFF" : "#3F3F46",
-              weight: 1,
-              fillColor: isSatellite ? "#18181B" : "#FAFAF7",
-              fillOpacity: 0.9,
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -4]}>
-              <span>
-                {c.name} ({c.province})
-              </span>
-            </Tooltip>
-          </CircleMarker>
-        ))}
+        {/* Primary communes outside active plumes: clean micro-labels on Satellite (no Esri overlay), quiet pins on Map */}
+        {ambientCommunes.map((c) =>
+          isSatellite ? (
+            <Marker
+              key={`ambient-sat-${c.id}`}
+              position={[c.lat, c.lon]}
+              zIndexOffset={500}
+              interactive={false}
+              icon={createUrbanLabelIcon(c, null, true, false)}
+            />
+          ) : (
+            <CircleMarker
+              key={`ambient-map-${c.id}`}
+              center={[c.lat, c.lon]}
+              radius={2.4}
+              pathOptions={{
+                color: "#3F3F46",
+                weight: 1,
+                fillColor: "#FAFAF7",
+                fillOpacity: 0.9,
+              }}
+            >
+              <Tooltip direction="top" offset={[0, -4]}>
+                <span>
+                  {c.name} ({c.province})
+                </span>
+              </Tooltip>
+            </CircleMarker>
+          )
+        )}
 
         {/* Reference GPS Pin */}
         {location.isGps && (
@@ -1106,7 +1139,7 @@ export default function WildfireMap({
           </CircleMarker>
         )}
 
-        {/* Lightweight O(1) Click & Hover Targets centered on each hotspot (NO sticky SVG hit lag!) */}
+        {/* Lightweight O(1) Click & Hover Targets on exact satellite hotspot coords */}
         {spreadItems.map(({ hotspot, model }) => {
           const intensity = describeIntensity(hotspot.frp, hotspot.confidence);
           const impacted = model.impactedCities[0];
@@ -1130,11 +1163,13 @@ export default function WildfireMap({
               <Tooltip direction="top" offset={[0, -hitRadius]}>
                 <div className="font-sans">
                   <div className="font-semibold">
-                    {hotspot.zoneHint ?? `Foco ${intensity.label}`} · Intensidad{" "}
-                    {intensity.label}
+                    {hotspot.zoneHint ?? `Foco ${intensity.label}`} ·{" "}
+                    <span className="font-mono">
+                      {formatNumberCL(hotspot.frp, 0)} MW
+                    </span>
                   </div>
-                  <div className="text-[10.5px] text-zinc-300 tabular-nums">
-                    Humo hacia {bearingToShortCardinal(model.downwindDeg)} · avance ~
+                  <div className="font-mono text-[10px] text-zinc-300 tabular-nums">
+                    {intensity.label} · avance {bearingToShortCardinal(model.downwindDeg)} ~
                     {formatNumberCL(model.estimatedSpreadKmh, 1)} km/h
                     {impacted ? ` · ${impacted.locality.name}` : ""}
                   </div>
@@ -1154,7 +1189,7 @@ export default function WildfireMap({
       {/* Bottom-Left Cartographic Scale Bar + North Arrow */}
       <div className="pointer-events-none absolute bottom-4 left-4 z-[430] hidden items-center gap-2.5 rounded-md border border-[#E4E3DD] bg-[#FFFFFF]/96 px-2.5 py-1.5 shadow-xs lg:flex">
         <div className="flex flex-col">
-          <div className="flex justify-between text-[9px] font-medium text-[#52525B] tabular-nums">
+          <div className="flex justify-between font-mono text-[9px] font-medium text-[#52525B] tabular-nums">
             <span>0</span>
             <span>{formatNumberCL(scaleInfo.km / 2, scaleInfo.km < 2 ? 1 : 0)}</span>
             <span>{formatNumberCL(scaleInfo.km, scaleInfo.km < 2 ? 1 : 0)} km</span>
@@ -1169,7 +1204,7 @@ export default function WildfireMap({
         </div>
 
         <div className="flex flex-col items-center border-l border-[#E4E3DD] pl-2 leading-none">
-          <span className="text-[8.5px] font-semibold text-[#52525B]">N</span>
+          <span className="font-mono text-[8.5px] font-semibold text-[#52525B]">N</span>
           <svg viewBox="0 0 12 14" className="mt-0.5 h-3 w-2.5" aria-hidden="true">
             <path d="M6 1 L10.5 12 L6 9.5 L1.5 12 Z" fill="#18181B" />
           </svg>

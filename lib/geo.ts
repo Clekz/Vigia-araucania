@@ -115,8 +115,10 @@ function offsetGeodesic(
 }
 
 /**
- * Generates an organic multi-lobed wildfire burn perimeter (like real satellite burn scars)
- * plus extracts the advancing active flame-front edge segments and interior hot embers.
+ * Generates an organic, natural wildfire perimeter using multi-octave deterministic
+ * angular noise seeded by hotspot.id, elongated downwind into irregular advancing tongues
+ * (avoiding smooth pill/oval shapes), plus extracts the advancing active flame-front rim
+ * and interior satellite/thermal hot points.
  */
 function buildOrganicFireGeometry(
   id: string,
@@ -132,30 +134,56 @@ function buildOrganicFireGeometry(
   activeFrontEdges: [number, number][][];
   interiorEmbers: [number, number][];
 } {
-  const seed = hashString(id) * Math.PI * 2;
-  const seed2 = hashString(`${id}-b`) * Math.PI * 2;
+  const s1 = hashString(id) * Math.PI * 2;
+  const s2 = hashString(`${id}-b`) * Math.PI * 2;
+  const s3 = hashString(`${id}-c`) * Math.PI * 2;
+  const s4 = hashString(`${id}-d`) * Math.PI * 2;
   const origin: [number, number] = [lon, lat];
 
   const a = (headKm + backKm) / 2;
   const centerShift = headKm - a;
   const b = flankHalfWidthKm;
-  const steps = 44;
+  const steps = 64;
+
+  // Deterministic lobe peak angles on the downwind arc to create realistic advancing fire fingers
+  const fingerAngle1 = (hashString(`${id}-f1`) - 0.5) * 0.95; // within +-27 deg of downwind head
+  const fingerAngle2 = (hashString(`${id}-f2`) - 0.5) * 1.45; // secondary flank tongue
 
   const rawPoints: Array<{ coord: [number, number]; theta: number }> = [];
 
   for (let i = 0; i < steps; i++) {
     const theta = (2 * Math.PI * i) / steps;
-    // Multi-harmonic organic terrain perturbation (irregular tongues & inlets)
-    const harmonic =
-      1 +
-      0.17 * Math.sin(theta * 3 + seed) +
-      0.11 * Math.cos(theta * 5 + seed2) +
-      0.07 * Math.sin(theta * 8 + seed * 1.7);
 
-    // Slightly sharpen leading downwind tongues
-    const headBoost = Math.cos(theta) > 0.2 ? 1 + 0.08 * Math.cos(theta) : 1;
-    const forward = centerShift + a * Math.cos(theta) * harmonic * headBoost;
-    const lateral = b * Math.sin(theta) * harmonic;
+    // 4-octave deterministic angular noise (strong organic irregularity + natural bays/inlets)
+    const n1 = 0.24 * Math.sin(theta * 2 + s1);
+    const n2 = 0.18 * Math.cos(theta * 3 + s2);
+    const n3 = 0.13 * Math.sin(theta * 5 + s3);
+    const n4 = 0.08 * Math.cos(theta * 9 + s4);
+
+    // Localized angular finger projections downwind (gaussian bumps along theta)
+    const angDiff1 = Math.atan2(
+      Math.sin(theta - fingerAngle1),
+      Math.cos(theta - fingerAngle1)
+    );
+    const angDiff2 = Math.atan2(
+      Math.sin(theta - fingerAngle2),
+      Math.cos(theta - fingerAngle2)
+    );
+    const finger1 = 0.28 * Math.exp(-(angDiff1 * angDiff1) / 0.14);
+    const finger2 = 0.19 * Math.exp(-(angDiff2 * angDiff2) / 0.11);
+
+    // Slight pinch on flanks/tail to break oval symmetry cleanly
+    const radialMod = Math.max(0.52, 0.96 + n1 + n2 + n3 + n4 + finger1 + finger2);
+
+    // Downwind shear asymmetry (head stretches forward organically, tail stays irregular & tight)
+    const cosT = Math.cos(theta);
+    const sinT = Math.sin(theta);
+    const forwardScale = cosT >= 0 ? 1.05 : 0.88;
+    const lateralSkew = 0.12 * Math.sin(s1) * Math.max(0, cosT) * headKm;
+
+    const forward = centerShift + a * cosT * forwardScale * radialMod;
+    const lateral = b * sinT * radialMod + lateralSkew;
+
     rawPoints.push({
       coord: offsetGeodesic(origin, downwindDeg, forward, lateral),
       theta,
@@ -167,21 +195,20 @@ function buildOrganicFireGeometry(
     perimeter.push(perimeter[0]!);
   }
 
-  // Extract advancing active flame-front rim (head + upper/lower advancing flanks: |theta| <= 125°)
+  // Advancing active flame-front rim (downwind head + leading flanks: ~210° arc)
   const mainFront: [number, number][] = [];
-  const startIdx = Math.floor((steps * 240) / 360);
-  const count = Math.floor((steps * 240) / 360);
+  const startIdx = Math.floor((steps * 255) / 360);
+  const count = Math.floor((steps * 210) / 360);
   for (let k = 0; k <= count; k++) {
     const pt = rawPoints[(startIdx + k) % steps];
     if (pt) mainFront.push(pt.coord);
   }
 
-  // Secondary pocket along the opposite flank for intense fires
   const activeFrontEdges: [number, number][][] = [mainFront];
   if (frp >= 45) {
     const flankPocket: [number, number][] = [];
-    const pocketStart = Math.floor(steps * 0.38);
-    for (let k = 0; k <= 7; k++) {
+    const pocketStart = Math.floor(steps * 0.42);
+    for (let k = 0; k <= 9; k++) {
       const pt = rawPoints[(pocketStart + k) % steps];
       if (pt) flankPocket.push(pt.coord);
     }
@@ -190,14 +217,14 @@ function buildOrganicFireGeometry(
     }
   }
 
-  // Scattered glowing thermal points inside the scar (VIIRS sub-pixel hotspots)
-  const emberCount = frp >= 80 ? 7 : frp >= 35 ? 5 : 3;
+  // Interior sub-pixel thermal detections distributed organically inside the burned scar
+  const emberCount = frp >= 85 ? 6 : frp >= 35 ? 4 : 2;
   const interiorEmbers: [number, number][] = [];
   for (let i = 0; i < emberCount; i++) {
     const r1 = hashString(`${id}-e1-${i}`);
     const r2 = hashString(`${id}-e2-${i}`);
-    const angle = r1 * Math.PI * 2;
-    const radFrac = 0.2 + r2 * 0.58;
+    const angle = (r1 - 0.5) * Math.PI * 1.4; // concentrated closer to advancing half
+    const radFrac = 0.18 + r2 * 0.56;
     const fwd = centerShift + a * Math.cos(angle) * radFrac;
     const latOff = b * Math.sin(angle) * radFrac;
     interiorEmbers.push(offsetGeodesic(origin, downwindDeg, fwd, latOff));
