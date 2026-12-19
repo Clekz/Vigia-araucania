@@ -62,20 +62,12 @@ npm run dev
 
 Abre `http://localhost:3000`. Si aún no configuras la clave de NASA FIRMS, la aplicación funciona de igual forma activando el Modo Simulación desde la barra superior.
 
-Para compilar y probar el build de producción:
+Para compilar y ejecutar el build de producción (configurando `NASA_FIRMS_MAP_KEY` como variable de entorno en tu servidor o plataforma de despliegue):
 
 ```bash
 npm run build
 npm run start
 ```
-
-## Despliegue
-
-El repositorio está listo para desplegarse directamente en **Vercel** (o alternativas compatibles con Next.js como Netlify, Railway o Render):
-
-1. Importa el repositorio desde GitHub en Vercel.
-2. Agrega `NASA_FIRMS_MAP_KEY` en **Settings -> Environment Variables** (nunca subas `.env.local` al repositorio).
-3. Ejecuta el despliegue. Cada `git push` a `main` actualizará producción automáticamente.
 
 ## Aviso legal
 
