@@ -1,6 +1,6 @@
-# 🔥 Vigía Araucanía
+# Vigía Araucanía
 
-**Radar ciudadano en tiempo real de focos de calor, proyección de humo por viento y riesgo meteorológico 30-30-30 para la Región de La Araucanía, Chile.**
+**Radar ciudadano en tiempo real de focos de calor, proyección de humo por viento y riesgo meteorológico 30-30-30 para la Región de La Araucanía.**
 
 Vigía Araucanía combina detección satelital infrarroja (**NASA FIRMS — VIIRS SNPP NRT**) con meteorología local en vivo (**Open-Meteo**) y geometría geodésica (**Turf.js**) en una interfaz rápida, sin login y preparada tanto para habitantes de sectores rurales con señal inestable como para analistas técnicos.
 
@@ -8,7 +8,7 @@ Vigía Araucanía combina detección satelital infrarroja (**NASA FIRMS — VIIR
 
 ## El Problema en La Araucanía
 
-Cada verano, las provincias de **Malleco** (Lumaco, Purén, Angol, Victoria) y **Cautín** (Galvarino, Cholchol, Lautaro, Nueva Imperial, Temuco, Padre Las Casas) enfrentan episodios de alta vulnerabilidad frente a incendios forestales. En terreno surgen tres brechas críticas:
+Cada verano, las provincias de **Malleco**  y **Cautín**  enfrentan episodios de alta vulnerabilidad frente a incendios forestales. En terreno surgen tres brechas críticas:
 
 1. **Información fragmentada:** Los reportes satelitales crudos (CSV/coordenadas) son difíciles de interpretar para la ciudadanía en momentos de estrés.
 2. **Desconexión entre focos y viento:** Saber dónde hay un foco no basta sin entender hacia dónde empuja el viento la columna de humo y el avance probable del fuego.
@@ -86,18 +86,6 @@ Abre [http://localhost:3000](http://localhost:3000).
 npm run build
 npm run start
 ```
-
----
-
-## Despliegue en Vercel
-
-1. Sube este repositorio a GitHub/GitLab/Bitbucket.
-2. Importa el proyecto en [Vercel](https://vercel.com/new) (detecta Next.js automáticamente).
-3. En **Settings → Environment Variables**, agrega:
-   - `NASA_FIRMS_MAP_KEY` = tu clave de NASA FIRMS.
-4. Haz clic en **Deploy**. Los Route Handlers `app/api/hotspots` y `app/api/weather` aprovecharán automáticamente el caché incremental (`revalidate = 600`) en la red edge/serverless de Vercel.
-
----
 
 ## Stack Tecnológico
 
