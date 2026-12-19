@@ -91,6 +91,7 @@ export function VigiaApp() {
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [timelapseStep, setTimelapseStep] = useState<number>(TIMELAPSE_ALL_STEP);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<1 | 2>(1);
 
   useEffect(() => {
     setSimReferenceMs(Date.now());
@@ -236,6 +237,7 @@ export function VigiaApp() {
 
   useEffect(() => {
     if (!isPlaying) return;
+    const intervalMs = playbackSpeed === 2 ? 600 : 1200;
     const timer = window.setInterval(() => {
       setTimelapseStep((prev) => {
         if (prev >= TIMELAPSE_ALL_STEP - 1) {
@@ -244,9 +246,9 @@ export function VigiaApp() {
         }
         return prev + 1;
       });
-    }, 1200);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [isPlaying]);
+  }, [isPlaying, playbackSpeed]);
 
   const handleTogglePlay = () => {
     if (isPlaying) {
@@ -534,8 +536,8 @@ export function VigiaApp() {
               </div>
             )}
 
-            {/* Desktop Bottom Time-Lapse Strip (Mobile uses embedded slider inside Bottom Sheet) */}
-            <div className="pointer-events-none absolute right-6 bottom-4 left-40 z-[430] mx-auto hidden max-w-lg lg:block">
+            {/* Desktop Bottom Time-Lapse Strip (Coherent with Left Rail) */}
+            <div className="pointer-events-none absolute right-6 bottom-4 left-40 z-[430] mx-auto hidden max-w-[460px] lg:block">
               <div className="pointer-events-auto">
                 <TimelapseBar
                   step={timelapseStep}
@@ -546,6 +548,10 @@ export function VigiaApp() {
                   isPlaying={isPlaying}
                   onTogglePlay={handleTogglePlay}
                   activeCount={visibleHotspots.length}
+                  playbackSpeed={playbackSpeed}
+                  onToggleSpeed={() =>
+                    setPlaybackSpeed((prev) => (prev === 1 ? 2 : 1))
+                  }
                 />
               </div>
             </div>
